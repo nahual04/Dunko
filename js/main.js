@@ -1,0 +1,80 @@
+// Arranque y cambio de pantallas: splash → aldea → avatar / Versus → juego.
+import { initGfx, draw, gfx } from './gfx.js';
+import { cutU } from './geo.js';
+import { Splash, Home, HEROES } from './scenes.js';
+import { Game } from './game.js';
+import { ui, $ } from './ui.js';
+import { store, onAchievement, newGame, award } from './save.js';
+import { initInput, inp, poll, take, clearInput, unlockPointer } from './input.js';
+import { unlock, setZone, sfx } from './audio.js';
+import { connect, newCode } from './net.js';
+import { DEF_AVATAR } from './models.js';
+import { CLASSES, HAIRSTYLES } from './data.js';
+
+let mode = 'boot', splash = null, home = null, game = null, last = 0, installEvt = null, focus = 0, fT = 0, room = null;
+const fade = document.createElement('div'); fade.id = 'fade'; document.body.append(fade);
+const swap = async f => { fade.classList.add('on'); await new Promise(r => setTimeout(r, 360)); await f(); await new Promise(r => setTimeout(r, 60)); fade.classList.remove('on'); };
+const lookAv = () => store.avatar || store.game?.av || { ...DEF_AVATAR };
+
+function toHome() {
+  $('#screen').innerHTML = ''; if (game) { game.dispose(); game = ui.game = null; } if (room) { room.leave(); room = null; } inp.on = false; unlockPointer(); ui.hudOn(false); splash = null; home ||= new Home(); home.mode = 'menu'; home.setHero(lookAv(), store.game?.gear || { arma: 'soldado', escudo: 'hierro' }); mode = 'home'; setZone('aldea'); cutU.uCut.value = 0; showMenu();
+}
+const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone && typeof window.claude?.use !== 'function';
+function showMenu() { home.mode = 'menu'; ui.home({ install: installEvt ? async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; showMenu(); } : ios ? () => ui.read('En Safari toca Compartir y luego "Agregar a inicio". Dunko se abrirá a pantalla completa y también sin conexión.') : null }); }
+function avatar(next) {
+  const av = { ...DEF_AVATAR, ...lookAv() }; home.mode = 'avatar'; home.turn = .25; const show = { arma: 'oxidada', escudo: 'tabla' }; home.setHero(av, show);
+  ui.avatar(av, { label: next === 'rpg' ? 'Entrar al laberinto' : 'Guardar', change: () => home.setHero(av, show), back: () => { home.setHero(lookAv(), store.game?.gear || show); next === 'rpg' ? showMenu() : versus(); }, done: () => { store.saveAvatar(av); award('avatar'); if (next === 'rpg') { store.saveGame(newGame({ ...av })); play('rpg', { save: store.game }); } else { home.setHero(av, show); versus(); } } });
+}
+let nBots = 3;
+function versus() { home.mode = 'menu'; ui.versus({ n: nBots, back: showMenu, avatar: () => avatar('vs'), bots: n => { nBots = n; const p = [{ id: 'yo', av: lookAv() }, ...bots(n)]; play('vs', { seed: Math.random() * 1e9 | 0, players: p, me: 'yo' }); }, create: () => online(newCode(), true), join: c => online(c, false) }); }
+const NAMES = ['Brasa', 'Tuerca', 'Mirlo', 'Zarza', 'Corvo', 'Yesca', 'Roble', 'Niebla', 'Garra', 'Lince', 'Sauce', 'Trueno'];
+function bots(n) { const N = [...NAMES].sort(() => Math.random() - .5), R = k => Math.floor(Math.random() * k), C = Object.keys(CLASSES); return Array.from({ length: n }, (_, i) => ({ id: 'bot' + i, bot: true, av: { name: N[i], sex: R(2) ? 'h' : 'm', cls: C[R(5)], skin: R(5), hair: R(7), style: HAIRSTYLES[R(6)][0], beard: ['no', 'corta', 'larga'][R(3)], cloth: 1 + R(6), helm: R(3) > 0 } })); }
+
+/* ---- salas en línea ---- */
+const cleanAv = a => { a = a && typeof a === 'object' ? a : {}; const I = (v, m) => Number.isInteger(v) && v >= 0 && v < m ? v : 0; return { name: String(a.name || 'Viajero').slice(0, 14), sex: a.sex === 'm' ? 'm' : 'h', cls: CLASSES[a.cls] ? a.cls : 'caballero', skin: I(a.skin, 5), hair: I(a.hair, 7), style: HAIRSTYLES.some(h => h[0] === a.style) ? a.style : 'corto', beard: ['no', 'corta', 'larga'].includes(a.beard) ? a.beard : 'no', cloth: I(a.cloth, 7), helm: a.helm !== false }; };
+async function online(code, host) {
+  ui.vsBusy(true); let N; try { N = await connect(code, host); } catch (e) { ui.vsBusy(false); ui.vsErr(e.message || 'No se pudo conectar.'); return; } if (mode !== 'home') { N.leave(); return; }
+  room = N; const av = lookAv(), L = { code, host, bots: 0, players: [{ id: N.id, av, host }] }; let seenHost = host, tick;
+  const leave = () => { clearInterval(tick); N.on = N.onleave = () => {}; N.leave(); room = null; versus(); }, show = () => mode === 'home' && ui.lobby(L), sync = () => N.send({ k: 'lobby', l: L.players.map(p => ({ id: p.id, av: p.av, host: !!p.host })) }), go = m => { clearInterval(tick); room = null; play('vs', { ...m, me: N.id, net: N }); };
+  L.leave = leave; L.start = () => { if (L.players.length + L.bots < 2) { ui.vsErr('Hacen falta al menos dos. Espera a alguien o agrega rivales.'); return; } const m = { seed: Math.random() * 1e9 | 0, players: [...L.players.map(p => ({ id: p.id, av: p.av })), ...bots(Math.min(L.bots, 8 - L.players.length))] }; N.closed = true; N.send({ k: 'go', ...m }); setTimeout(() => N.send({ k: 'go', ...m }), 500); go(m); };
+  N.on = (m, from) => {
+    if (host && m.k === 'hi') { const p = L.players.find(q => q.id === from); if (p) p.av = cleanAv(m.av); else if (L.players.length < 8) { L.players.push({ id: from, av: cleanAv(m.av) }); show(); sfx('item'); } sync(); }
+    if (!host && m.k === 'lobby' && Array.isArray(m.l)) { seenHost = true; const l = m.l.slice(0, 8).map(p => ({ id: String(p.id), av: cleanAv(p.av), host: !!p.host })); if (JSON.stringify(l) !== JSON.stringify(L.players)) { L.players = l; show(); } }
+    if (!host && m.k === 'go' && Array.isArray(m.players) && m.players.some(p => p.id === N.id)) go({ seed: Number(m.seed) | 0, players: m.players.slice(0, 8).map(p => ({ id: String(p.id), bot: !!p.bot, av: cleanAv(p.av) })) });
+    if (!host && m.k === 'full') { leave(); ui.vsErr('La sala está llena o la partida ya empezó.'); }
+  };
+  N.onleave = id => { if (host) { L.players = L.players.filter(p => p.id !== id); show(); sync(); } else if (id === 'host' || L.players.find(p => p.host)?.id === id) { leave(); ui.vsErr('El anfitrión cerró la sala.'); } };
+  if (host) tick = setInterval(sync, 2000); else { const hi = () => N.send({ k: 'hi', av }); hi(); let n = 0; tick = setInterval(() => { hi(); if (!seenHost && ++n > 5) { leave(); ui.vsErr('No hay nadie en esa sala.'); } }, 1500); } show();
+}
+
+function play(kind, o) { mode = 'load'; swap(() => { $('#screen').innerHTML = ''; ui.hudOn(true); game = ui.game = new Game(kind, ui, o); mode = 'game'; clearInput(); inp.on = true; cutU.uCut.value = 1; last = performance.now(); if (kind === 'vs') ui.banner('Versus', `${o.players.length} jugadores, un solo final`); else if (!o.save.time) ui.toast(inp.touch ? 'Palanca a la izquierda, botones a la derecha' : 'Haz clic para girar la cámara con el ratón. Controles en Pausa (P)'); }); }
+ui.act = { home: () => swap(toHome), cont: () => play('rpg', { save: store.game }), avatar, versus };
+
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.max(.001, Math.min(.05, (now - last) / 1000 || .016)); last = now; poll(dt);
+  if (mode === 'splash') { fT += dt; if (focus >= 0 && fT > 1.9) { fT = 0; focus = focus + 1 >= HEROES.length ? -1 : focus + 1; ui.splash(focus); } splash.update(dt, focus); shiftX += ((focus < 0 && gfx.w > gfx.h ? -.17 : 0) - shiftX) * Math.min(1, dt * 2.5); draw(splash.scene, splash.cam, { fov: 42, shift: [shiftX, 0] }); }
+  else if (mode === 'home') { home.update(dt); const tall = gfx.h > gfx.w; draw(home.scene, home.cam, { fov: 40, shift: home.mode === 'avatar' ? (tall ? [0, .14] : [-.17, 0]) : [0, 0] }); }
+  else if (mode === 'game' && game) {
+    if (!ui.isOpen) { if (take('pause')) ui.open('pause'); else if (take('inv')) ui.open('inv'); else if (take('map')) ui.open('map'); }
+    game.update(dt); if (game) { cutU.uCam.value.copy(game.cam.position); cutU.uTgt.value.copy(game.me.pos); draw(game.scene, game.cam, { fov: 50 }); adapt(dt); }
+  }
+}
+// Si el equipo no sostiene los cuadros, baja la calidad una vez por escalón.
+let shiftX = 0; let slow = 0, warm = 0; function adapt(dt) { warm += dt; if (warm < 4 || document.hidden || window.__noAdapt) return; slow = dt > .036 ? slow + dt : Math.max(0, slow - dt * 1.5); if (slow > 3.5) { slow = 0; warm = 0; const n = { alta: 'media', media: 'baja' }[gfx.quality]; if (n) { store.opt.q = n; store.saveOpt(); import('./gfx.js').then(m => m.setQuality(n)); ui.toast('Calidad gráfica ajustada a ' + n); } } }
+
+addEventListener('keydown', e => { if (ui.isOpen && (e.code === 'Escape' || (ui.game && ['KeyI', 'KeyM', 'KeyP', 'Tab'].includes(e.code))) && ui.dismiss && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); ui.close(); } }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden && game && !game.vs) { game.persist(); if (!ui.isOpen && game.me.alive) ui.open('pause'); } });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (mode === 'home' && $('.home')) showMenu(); });
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlock, { capture: true });
+let dragX = null; $('#cv').addEventListener('pointerdown', e => { if (mode === 'home') dragX = e.clientX; }); addEventListener('pointermove', e => { if (dragX !== null && home) { home.turn += (e.clientX - dragX) * .012; dragX = e.clientX; } }); addEventListener('pointerup', () => { dragX = null; });
+
+async function boot() {
+  try { initGfx($('#cv'), store.opt.q); } catch { $('#boot span').textContent = 'Dunko necesita WebGL. Activa la aceleración gráfica o prueba otro navegador.'; return; }
+  initInput($('#cv'), $('#pad')); ui.init(); onAchievement(a => ui.achieved(a)); await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+  const lead = () => { if (mode !== 'splash') return; if (focus >= 0) { focus = -1; fT = 0; ui.splash(-1); return; } mode = 'load'; sfx('ui'); swap(toHome); };
+  splash = new Splash(); mode = 'splash'; focus = 0; const el = ui.splash(0); el.onclick = lead; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') lead(); }; last = performance.now(); requestAnimationFrame(frame); $('#boot').classList.add('off'); setTimeout(() => $('#boot').remove(), 600);
+}
+window.__dunko = { get game() { return game; }, get mode() { return mode; }, inp, store };
+boot();
+// Fuera de un artefacto registra el service worker para jugar sin conexión.
+if ('serviceWorker' in navigator && typeof window.claude?.use !== 'function' && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

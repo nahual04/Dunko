@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Dunko</title>
+<meta name="claude:search" content="Dunko, un dungeon RPG 3D low-poly en español. Creas un avatar, exploras un laberinto con zonas de colores, peleas contra monstruos y cuatro jefes, resuelves acertijos con flechas y abres caminos nuevos con herramientas. Incluye modo Versus tipo battle royale contra rivales o en línea.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b1420">
+<meta name="description" content="Dungeon RPG 3D: explora, pelea, resuelve acertijos con flechas y reta a otros jugadores.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dunko">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" aria-label="Escena del juego"></canvas>
+<div id="vig"></div><div id="hurt"></div><div id="shade"></div>
+
+<div id="hud" hidden>
+  <div id="stat"><div id="lvl" title="Nivel">1</div><div id="bars"><div class="bar hp"><i></i><b></b></div><div class="bar st"><i></i></div><div class="bar xp"><i></i></div></div></div>
+  <div id="goal"></div>
+  <div id="corner"><canvas id="mini" width="168" height="168" aria-label="Minimapa"></canvas><div id="cbtn"><button class="ic" data-open="inv" aria-label="Equipo"></button><button class="ic" data-open="map" aria-label="Mapa"></button><button class="ic" data-open="pause" aria-label="Pausa"></button></div><div id="left"></div></div>
+  <div id="boss" hidden><span></span><small></small><div class="bar"><i></i></div></div>
+  <div id="feed"></div><div id="toasts" aria-live="polite"></div><div id="float"></div>
+  <div id="zone"></div><div id="banner"><b></b><span></span></div>
+  <button id="use" hidden><kbd>E</kbd><span></span></button>
+  <div id="quick"></div>
+  <div id="pad"><div id="stick"><i></i></div>
+    <button data-act="attack" class="b-atk" aria-label="Atacar"></button><button data-act="bow" class="b-bow" aria-label="Arco"></button><button data-act="block" class="b-blk" aria-label="Escudo"></button><button data-act="roll" class="b-rol" aria-label="Rodar"></button><button data-act="skill" class="b-skl" aria-label="Habilidad"></button><button data-act="potion" class="b-pot" aria-label="Poción"></button><button data-act="arrow" class="b-arr" aria-label="Cambiar flecha"></button>
+  </div>
+</div>
+<div id="screen"></div><div id="modal"></div><div id="ach" aria-live="polite"></div>
+<div id="boot"><b>Dunko</b><span>Encendiendo antorchas…</span></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
