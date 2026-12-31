@@ -108,6 +108,7 @@ export class World {
 
   /* ------- construcción de mallas ------- */
   build() {
+    this.spans = new Set(this.ents.filter(e => e.k === 'puenteLuz').flatMap(e => e.cells.map(([x, z]) => this.i(x, z)))); // sin barandilla donde nace un puente
     for (const e of this.ents) if (e.k === 'hoguera') this.torches.push({ x: e.x, z: e.z, y: this.ground(e.x, e.z) + .3, bare: 1, rad: 9, pow: 2.2, fs: 1.7 });
     const { W, H } = this, mat = this.mat = makeMat({ cut: true }), R = mulberry(this.seed + 5);
     for (const t of this.torches) { const i = this.cell(t.x, t.z); t.y ??= this.h[i] + 2.3; t.c = new THREE.Color(t.col ?? ZONES[this.zone[i] || 'azul'].torch); t.rad ??= 9; }
@@ -194,7 +195,7 @@ export class World {
       g.at(X + 1 + a * .86, 0, Z + 1 + b * .86, Math.atan2(a, b), g => {
         for (let y = low; y < h - .25; y += .7) g.box(1.98, Math.min(.68, h - .22 - y), .3, R() < .3 ? Q.wall2 : Q.wall, { nb: 2, y, b: .04, j: .02 });
         g.box(2.02, .22, .46, Q.trim, { y: h - .22, b: .04 });
-        if (this.zone[i] !== 'piedra' && !(rp)) { g.box(2, .13, .3, Q.trim, { y: h + .62, b: .03 }).box(2, .1, .26, Q.trim, { y: h }); for (let k = -1; k < 2; k++) g.lathe([[.07, 0], [.12, .14], [.06, .32], [.1, .52]], 6, Q.wall, { x: k * .66, y: h + .1 }); if ((x + z) % 3 === 0) g.box(.36, .92, .36, Q.trim, { x: .82, y: h, b: .06 }).box(.44, .12, .44, Q.wall, { x: .82, y: h + .92, b: .04 }); }
+        if (this.zone[i] !== 'piedra' && !(rp) && !this.spans?.has(ni)) { g.box(2, .13, .3, Q.trim, { y: h + .62, b: .03 }).box(2, .1, .26, Q.trim, { y: h }); for (let k = -1; k < 2; k++) g.lathe([[.07, 0], [.12, .14], [.06, .32], [.1, .52]], 6, Q.wall, { x: k * .66, y: h + .1 }); if ((x + z) % 3 === 0) g.box(.36, .92, .36, Q.trim, { x: .82, y: h, b: .06 }).box(.44, .12, .44, Q.wall, { x: .82, y: h + .92, b: .04 }); }
       });
     }
     return true;
@@ -291,12 +292,12 @@ export function campaign() {
 
   const E = (k, x, z, o) => w.ent(k, x, z, o);
   // --- La Celda
-  E('hoguera', 42, 56, { id: 'h0' }); E('cofre', 47, 59, { id: 'c0', ry: PI, loot: ['tabla'], pot: 1 }); E('cartel', 43, 54, { txt: 'Quien lea esto: sal por el norte. La telaraña del sur solo teme al fuego. Vuelve cuando lo tengas.' });
+  E('hoguera', 42, 56, { id: 'h0' }); E('cofre', 47, 59, { id: 'c0', ry: PI, loot: ['tabla'], pot: 1 }); E('cartel', 43, 54, { txt: 'Sal por el norte, viajero,\ncon la antorcha por bandera;\nla telaraña del sur\nse rinde a flecha que quema.' });
   E('falso', 49, 57, { id: 'f0' }); E('cofre', 52, 57, { id: 's1', ry: -PI / 2, hid: 1, loot: ['capucha'], pot: 1 });
   E('telarana', 44, 62, { id: 't0', cells: [[44, 62], [45, 62]], back: 1 });
   // --- Salón Hundido
   w.prop('circulo', 90, 86, { r: 5 }); E('hoguera', 44, 47, { id: 'h1' }); E('cofre', 44, 42, { id: 'c1', loot: ['soldado'], pot: 1, big: 1 });
-  E('cristal', 52, 38, { id: 'x1', y: 4.4, col: 0x7fe0ff, on: 'gE' }); E('reja', 54, 42, { id: 'gE', cells: [[54, 42], [54, 43]], ax: 'z', back: 1 }); E('cartel', 52, 44, { txt: 'La reja del este obedece al cristal que brilla sobre ella. Está muy alto para la mano, no para una flecha.' });
+  E('cristal', 52, 38, { id: 'x1', y: 4.4, col: 0x7fe0ff, on: 'gE' }); E('reja', 54, 42, { id: 'gE', cells: [[54, 42], [54, 43]], ax: 'z', back: 1 }); E('cartel', 52, 44, { txt: 'Reja que al este me cierras,\ntu llave allá arriba brilla:\nno la alcanzará la mano,\nsí la flecha que se afila.' });
   E('puertaRunas', 44, 33, { id: 'gN', cells: [[44, 33], [45, 33]], ax: 'x' });
   E('falso', 35, 47, { id: 'f1' }); E('cofre', 33, 47, { id: 's2', ry: PI / 2, hid: 1, loot: ['colmillo'], pot: 1 });
   // --- Cripta Carmesí
@@ -305,14 +306,14 @@ export function campaign() {
   E('telarana', 22, 52, { id: 't1', cells: [[22, 52], [23, 52]], back: 1 }); E('cofre', 22, 61, { id: 'c4', ry: PI, loot: ['huesos'], pot: 2, big: 1 });
   E('grieta', 9, 44, { id: 'm1', cells: [[9, 44]], ax: 'z', back: 1 }); E('cofre', 5, 44, { id: 's3', ry: PI / 2, hid: 1, loot: ['dragon', 'carmesi'], big: 1 });
   E('cristal', 11, 50, { id: 'k1', y: 2.6, col: 0xffa03a, twin: 'k' }); E('cristal', 26, 37, { id: 'k2', y: 4.6, col: 0xffa03a, twin: 'k' }); E('reja', 28, 49, { id: 'gK', cells: [[28, 48], [28, 49], [28, 50]], ax: 'z', secret: 1 }); E('cofre', 30, 49, { id: 's4', ry: -PI / 2, hid: 1, loot: ['cuernos'], pot: 1 });
-  E('cartel', 15, 43, { txt: 'Los gemelos despiertan juntos o no despiertan: dos cristales ámbar, cinco segundos.' });
+  E('cartel', 15, 43, { txt: 'Dos gemelos son de ámbar\nque duermen lejos y juntos:\nsi despiertas a uno solo,\nte da el otro cinco pulsos.' });
   E('rejaJefe', 18, 32, { id: 'j1', cells: [[18, 32], [19, 32]], ax: 'x', boss: 'reyoseo' }); E('reja', 26, 24, { id: 'a1', cells: [[26, 24], [26, 25]], ax: 'z', after: 'reyoseo' });
   w.spawn('reyoseo', 18.5, 20, { boss: 1, room: b1 }); E('cofreJefe', 18, 18, { id: 'b1', boss: 'reyoseo', tool: 'arco', loot: ['caza', 'rey'], rune: 0 });
   // --- Laboratorio
   E('hoguera', 64, 47, { id: 'h3' }); E('cofre', 76, 37, { id: 'c5', ry: -PI / 2, loot: ['malla'] }); E('cofre', 63, 37, { id: 'c6', ry: PI / 2, loot: ['yelmo'], pot: 1 });
   for (const [x, id, c, o] of [[66, 'q1', 0x9d6bff, 2], [69, 'q2', 0x4fb8ff, 1], [73, 'q3', 0xffc53a, 0]]) E('cristal', x, 36, { id, y: 2.8, col: c, seq: o, noback: 1 });
-  E('reja', 69, 35, { id: 'gQ', cells: [[69, 34], [70, 34]], ax: 'x' }); E('cartel', 67, 37, { txt: 'Tres cristales, un orden. El maestro lo dejó escrito en la bodega, al sur.' });
-  E('cartel', 66, 55, { txt: 'Mi receta, para no olvidarla: primero el SOL, después el MAR, al final la NOCHE.' });
+  E('reja', 69, 35, { id: 'gQ', cells: [[69, 34], [70, 34]], ax: 'x' }); E('cartel', 67, 37, { txt: 'Tres cristales, solo un orden,\ny el maestro no perdona;\nsu receta dejó escrita\nbajo el sur, entre redomas.' });
+  E('cartel', 66, 55, { txt: 'Primero el SOL se levanta,\nluego el MAR guarda su brillo,\ny la NOCHE llega al cabo\na abrirle paso al camino.' });
   E('poste', 69, 57, { id: 'p2' }); E('poste', 69, 61, { id: 'p2b' }); E('cofre', 64, 62, { id: 'c7', ry: PI, loot: ['luna'], pot: 1 }); w.rect(63, 58, 65, 60, 0, 'verde', { ...F, type: VOID, of: w.room[w.i(66, 58)] }); w.rect(73, 58, 75, 60, 0, 'verde', { ...F, type: VOID, of: w.room[w.i(66, 58)] });
   E('grieta', 78, 42, { id: 'm2', cells: [[78, 42]], ax: 'z', back: 1 }); E('cofre', 84, 42, { id: 's5', ry: -PI / 2, hid: 1, loot: ['alquimista', 'venenosa'], big: 1 });
   w.rect(78, 48, 78, 48, 0, 'verde', F); E('falso', 78, 48, { id: 'f2' }); w.type[w.i(78, 46)] = w.type[w.i(78, 47)] = w.type[w.i(78, 49)] = 0; E('cofre', 80, 47, { id: 's6', ry: -PI / 2, hid: 1, loot: ['brasa'], pot: 1 });
@@ -322,7 +323,7 @@ export function campaign() {
   E('hoguera', 42, 67, { id: 'h4' }); E('cofre', 29, 83, { id: 'c8', ry: PI, tool: 'gancho', loot: ['hacha'], pot: 1, big: 1 }); E('poste', 44, 71, { id: 'p3' }); E('poste', 44, 78, { id: 'p3b' }); E('cofre', 51, 67, { id: 'c9', ry: -PI / 2, loot: ['largo'] }); E('poste', 52, 68, { id: 'p4' });
   E('poste', 48, 68, { id: 'p4b' }); E('cofre', 37, 74, { id: 's7', ry: PI, hid: 1, loot: ['lanza'], pot: 1 }); E('poste', 38, 73, { id: 'p5' });
   E('brasero', 37, 79, { id: 'r1', pillar: 1 }); E('brasero', 45, 86, { id: 'r2', pillar: 1 }); E('brasero', 51, 76, { id: 'r3', pillar: 1 }); E('reja', 55, 80, { id: 'gB', cells: [[55, 80], [55, 81]], ax: 'z' });
-  E('cartel', 47, 82, { txt: 'Tres braseros apagados sobre el vacío. Gorrak solo abre a quien trae luz.' });
+  E('cartel', 47, 82, { txt: 'Tres braseros sin su lumbre\npenden sobre el hondo abismo;\nGorrak solo le abre a quien\ntrae en las flechas fuego vivo.' });
   E('rejaJefe', 56, 80, { id: 'j3', cells: [[56, 80], [56, 81]], ax: 'z', boss: 'gorrak' }); w.spawn('gorrak', 64, 79, { boss: 1, room: b3 }); E('cofreJefe', 68, 80, { id: 'b3', boss: 'gorrak', ry: -PI / 2, tool: 'martillo', loot: ['martillo', 'placas'], rune: 2 });
   // --- Santuario
   E('hoguera', 41, 25, { id: 'h5' }); E('grieta', 44, 19, { id: 'm3', cells: [[44, 19], [45, 19]], ax: 'x' }); E('cofre', 40, 21, { id: 'c10', ry: PI / 2, loot: ['guardian'], pot: 2 });
@@ -332,9 +333,29 @@ export function campaign() {
   // noveno cofre oculto: en el Taller, tras el muro falso
   w.rect(71, 84, 73, 86, 0, 'madera', { name: 'Escondite de Gorrak', secret: 1 }); E('falso', 71, 85, { id: 'f4' }); w.type[w.i(71, 84)] = w.type[w.i(71, 86)] = 0; E('cofre', 73, 85, { id: 's9', ry: -PI / 2, hid: 1, loot: ['malla'], pot: 2 });
 
+  // --- Salas a oscuras: se construyen al final para no alterar la numeración de las anteriores
+  const D = (r, o) => Object.assign(w.rooms[r], { dark: 1, ...o });
+  // 1. Vestíbulo Ciego, entre el Salón y la Cripta: dos hachones abren la reja
+  const ve = w.rect(29, 37, 34, 44, 0, 'azul', { name: 'Vestíbulo Ciego' }); D(ve, { gate: 'gL1' }); for (const x of [28, 35]) for (const z of [42, 43]) w.room[w.i(x, z)] = ve;
+  E('hachon', 30, 38, { id: 'l1', set: 'A' }); E('hachon', 33, 44, { id: 'l2', set: 'A' }); E('reja', 28, 42, { id: 'gL1', cells: [[28, 42], [28, 43]], ax: 'z' });
+  E('cartel', 37, 41, { txt: 'Donde la sombra es el muro,\nda a dos bocas una llama:\ncuando las dos te respondan,\ncederá la reja al alba.' });
+  // 2. Galería de los Nombres, antes del Laboratorio: encender en el orden del verso
+  const ga = w.rect(55, 37, 60, 48, 0, 'azul', { name: 'Galería de los Nombres' }); D(ga, { gate: 'gL2' }); for (const z of [42, 43]) { w.room[w.i(61, z)] = ga; }
+  [['l3', 56, 38, 'corona', 2, PI / 4], ['l4', 59, 38, 'luna', 0, -PI / 4], ['l5', 56, 47, 'espada', 1, PI * .75], ['l6', 59, 47, 'calavera', -1, -PI * .75]].forEach(([id, x, z, sym, ord, ry]) => E('hachon', x, z, { id, set: 'B', sym, ord, ry })); E('reja', 61, 42, { id: 'gL2', cells: [[61, 42], [61, 43]], ax: 'z' });
+  E('cartel', 55, 41, { txt: 'Nace la LUNA primero,\nla ESPADA sigue su rastro,\ny la CORONA, al final,\nabre el portón clausurado.\n\nMas deja a la CALAVERA\ndormida y sola en su sombra:\nsi la alumbras, de un suspiro\nse traga las llamas todas.' });
+  // 3. Sima de Yesca, bajo el Osario: el suelo solo existe donde hay luz
+  const si = w.rect(3, 66, 21, 82, 0, 'rojo', { name: 'Sima de Yesca', type: VOID }); D(si, { floor: .5 }); w.rect(19, 63, 20, 65, 0, 'rojo', { ...F, of: si }); const Q = (a, b, c, d) => w.rect(a, b, c, d, 0, 'rojo', { ...F, of: si });
+  Q(16, 66, 21, 69); Q(14, 73, 19, 76); Q(7, 73, 10, 76); Q(15, 79, 19, 81); Q(6, 66, 11, 69);
+  const B = (id, by, ...c) => w.ent('puenteLuz', c[0][0], c[0][1], { id, by, cells: c });
+  E('hachon', 16, 69, { id: 'y1', set: 'C' }); B('z1', ['y1'], [17, 70], [18, 70], [17, 71], [18, 71], [17, 72], [18, 72]);
+  E('hachon', 14, 73, { id: 'y2', set: 'C' }); B('z2', ['y2'], [11, 74], [12, 74], [13, 74], [11, 75], [12, 75], [13, 75]);
+  E('hachon', 19, 76, { id: 'y3', set: 'C' }); B('z3', ['y3'], [16, 77], [17, 77], [16, 78], [17, 78]); E('cofre', 18, 81, { id: 'c11', ry: PI, loot: ['yelmo'], pot: 2 });
+  E('hachon', 4, 74, { id: 'y4', set: 'C', pillar: 1, brief: 12 }); E('hachon', 11, 69, { id: 'y5', set: 'C' }); B('z4', ['y4', 'y5'], [8, 70], [9, 70], [8, 71], [9, 71], [8, 72], [9, 72]); E('cofre', 8, 67, { id: 'c12', loot: ['alba'], pot: 1, big: 1, prize: 'yesca' });
+  E('cartel', 21, 67, { txt: 'Aquí el suelo es de mentira\nhasta que la luz lo nombra:\ncada fuego tiende un puente,\ncada puente, otra zozobra.\n\nEl último arde en la orilla\ndonde no llega la mano:\nsuelta la antorcha y dispara,\ny cruza, que dura un canto.' });
+
   // --- enemigos
-  const S = (k, ...L) => L.forEach(([x, z]) => w.spawn(k, x, z));
-  S('esqueleto', [44, 52], [40, 45], [49, 39], [30, 42], [14, 44], [24, 44], [15, 37], [22, 37], [30, 30]); S('arquero', [42, 35], [21, 36], [12, 49]); S('murcielago', [47, 36], [38, 39], [18, 42], [32, 42]);
+  const S = (k, ...L) => L.forEach(([x, z]) => w.spawn(k, x, z)); S('murcielago', [16, 75], [9, 75], [17, 80]); S('arana', [10, 67]);
+  S('esqueleto', [44, 52], [40, 45], [49, 39], [31, 40], [14, 44], [24, 44], [15, 37], [22, 37], [30, 30]); S('arquero', [42, 35], [21, 36], [12, 49]); S('murcielago', [47, 36], [38, 39], [18, 42], [32, 42]);
   S('arana', [20, 57], [24, 58], [21, 60], [31, 27]); S('limo', [58, 42], [66, 41], [73, 40], [70, 46], [65, 56], [73, 55]); S('acolito', [75, 47], [72, 55]); S('murcielago', [67, 55], [57, 30], [44, 64]); S('arana', [82, 40], [82, 43]);
   S('trasgo', [45, 69], [36, 68], [29, 68], [31, 69], [28, 82], [32, 84], [44, 80], [47, 82], [52, 80]); S('arquero', [32, 67], [27, 80]); S('guardia', [42, 23], [48, 23], [45, 30], [5, 42]); S('acolito', [41, 21], [48, 26]);
 
@@ -346,10 +367,10 @@ export function campaign() {
   w.prop('monolito', 90, 5.4, { y: 2.4 }); w.prop('circulo', 90, 20, { r: 7 }); for (const [x, z] of [[39, 7], [50, 7], [39, 13], [50, 13]]) w.prop('columnarota', x * 2, z * 2); for (const [x, z] of [[41, 22], [48, 22], [41, 26], [48, 26]]) w.prop('columna', x * 2 + 1, z * 2, { y: 2.4 });
   for (const [x, z] of [[42, 70], [47, 67], [28, 70], [32, 84], [58, 75], [68, 75], [58, 85], [68, 85], [47, 79]]) { w.prop('poste', x * 2 + 1, z * 2 + 1); w.torches.push({ x: x * 2 + 1.75, z: z * 2 + 1.1, y: 2.75, ry: 0, bare: 1, rad: 10, pow: 2.4 }); }
   // braseros sobre pilares y arcos de entrada
-  for (const [x, z, ry, W] of [[90, 100, 0, 4], [108, 86, PI / 2, 4], [72, 86, PI / 2, 4], [38, 72, 0, 4], [140, 72, 0, 4], [90, 122, 0, 4], [90, 56, 0, 4]]) w.prop('arco', x, z, { ry, w: W, ghost: 1 });
+  for (const [x, z, ry, W] of [[90, 100, 0, 4], [108, 86, PI / 2, 4], [72, 86, PI / 2, 4], [38, 72, 0, 4], [140, 72, 0, 4], [90, 122, 0, 4], [90, 56, 0, 4]]) w.prop('arco', x, z, { ry, w: W, ghost: 1 }); for (const [x, z] of [[30, 41], [33, 41], [57, 45], [58, 40]]) w.prop('columna', x * 2 + 1, z * 2 + 1); for (const [x, z] of [[15, 74], [20, 66], [7, 76]]) w.prop('huesos', x * 2 + 1, z * 2 + 1);
   w.furnish(w.rooms[celda], { every: 6, set: 'celda', clutter: .35 }); w.furnish(w.rooms[hub], { every: 5, clutter: .32 }); w.furnish(w.rooms[red], { every: 5, clutter: .35 }); w.furnish(w.rooms[b1], { every: 5, clutter: .22 }); w.furnish(w.rooms[lab], { every: 6, set: 'lab', clutter: .62 }); w.furnish(w.rooms[b2], { every: 5, set: 'lab', clutter: .3 }); w.furnish(w.rooms[b4], { every: 5, set: 'santuario', clutter: .4 });
   for (const r of w.rooms) if (/Osario|Armer|olvid|Nicho|gemel/.test(r.name)) w.furnish(r, { every: 5, clutter: .4 }); else if (/Bodega|Vivero|Desv/.test(r.name)) w.furnish(r, { every: 6, set: 'lab', clutter: .6 }); else if (/Antesala|Relic/.test(r.name)) w.furnish(r, { every: 5, set: 'santuario', clutter: .4 });
-  for (const [x, z, ry, y] of [[29, 42, 0, 2.3], [34, 42, 0, 2.3], [57, 42, 0, 2.3], [60, 42, 0, 2.3], [30, 28, PI / 2, 4.1], [56, 28, PI / 2, 2.9], [44, 63, PI / 2, 2.3], [44, 30, PI / 2, 4.7], [27, 24, 0, 4.1], [18, 33, PI / 2, 4.1], [22, 53, PI / 2, 2.3], [69, 51, PI / 2, 2.3], [69, 32, PI / 2, 2.3]]) w.torches.push({ x: ry ? x * 2 + .1 : x * 2 + 1, z: ry ? z * 2 + 1 : z * 2 + .1, ry, y });
+  for (const [x, z, ry, y] of [[30, 28, PI / 2, 4.1], [56, 28, PI / 2, 2.9], [44, 63, PI / 2, 2.3], [44, 30, PI / 2, 4.7], [27, 24, 0, 4.1], [18, 33, PI / 2, 4.1], [22, 53, PI / 2, 2.3], [69, 51, PI / 2, 2.3], [69, 32, PI / 2, 2.3]]) w.torches.push({ x: ry ? x * 2 + .1 : x * 2 + 1, z: ry ? z * 2 + 1 : z * 2 + .1, ry, y });
   w.start = { x: 45 * 2, z: 57 * 2 }; w.build(); return w;
 }
 

@@ -1,7 +1,7 @@
 // Entrada unificada: teclado + ratón, táctil y mando.
 import { store } from './save.js';
 export const inp = { mx: 0, mz: 0, lx: 0, ly: 0, hold: {}, edge: {}, zoom: 0, touch: matchMedia('(pointer: coarse)').matches, on: false };
-const KEYS = { KeyJ: 'attack', KeyF: 'bow', KeyK: 'bow', KeyL: 'block', ShiftLeft: 'block', Space: 'roll', KeyE: 'use', KeyQ: 'potion', KeyR: 'skill', KeyT: 'arrow', KeyC: 'cam', KeyI: 'inv', Tab: 'inv', KeyM: 'map', Escape: 'pause', KeyP: 'pause' };
+const KEYS = { KeyJ: 'attack', KeyF: 'bow', KeyK: 'bow', KeyL: 'block', ShiftLeft: 'block', Space: 'roll', KeyE: 'use', KeyQ: 'potion', KeyR: 'skill', KeyT: 'arrow', KeyG: 'torch', KeyX: 'hand', KeyC: 'cam', KeyI: 'inv', Tab: 'inv', KeyM: 'map', Escape: 'pause', KeyP: 'pause' };
 const down = new Set(); let canvas, stick = null, look = null;
 const press = a => { if (!inp.hold[a]) inp.edge[a] = true; inp.hold[a] = true; }, rel = a => { inp.hold[a] = false; };
 export function take(a) { const v = inp.edge[a]; inp.edge[a] = false; return v; }
@@ -45,7 +45,7 @@ export function initInput(cv, pad) {
     const up = () => { rel(a); b.classList.remove('dn'); last = null; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault());
   });
 }
-const PAD = { 0: 'roll', 1: 'use', 2: 'attack', 3: 'potion', 4: 'block', 5: 'attack', 6: 'block', 7: 'bow', 8: 'map', 9: 'pause', 12: 'cam', 13: 'arrow', 14: 'inv', 15: 'skill' }; let was = {};
+const PAD = { 0: 'roll', 1: 'use', 2: 'attack', 3: 'potion', 4: 'block', 5: 'attack', 6: 'block', 7: 'bow', 8: 'map', 9: 'pause', 10: 'torch', 11: 'hand', 12: 'cam', 13: 'arrow', 14: 'inv', 15: 'skill' }; let was = {};
 export function poll(dt) {
   let x = 0, z = 0; const k = (...c) => c.some(q => down.has(q));
   if (k('KeyW')) z -= 1; if (k('KeyS')) z += 1; if (k('KeyA')) x -= 1; if (k('KeyD')) x += 1;

@@ -12,7 +12,7 @@ const idle = t => ({ t, spd: 0, atk: -1, combo: 0, aim: 0, roll: -1, hurt: 0, de
 export const HEROES = [
   { cls: 'enano', sex: 'h', skin: 1, hair: 2, style: 'corto', beard: 'larga', cloth: 0, helm: true, x: -3.0, z: .5, ry: .28, gear: { arma: 'martillo' }, line: 'Rompe muros antes de preguntar' },
   { cls: 'caballero', sex: 'h', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, x: -1.6, z: -.05, ry: .14, gear: { escudo: 'hierro', arma: 'soldado' }, line: 'Ningún golpe pasa su escudo' },
-  { cls: 'runico', sex: 'h', skin: 0, hair: 4, style: 'calvo', beard: 'no', cloth: 0, helm: true, x: 0, z: .5, ry: 0, gear: {}, line: 'Lee lo que el monolito susurra' },
+  { cls: 'runico', sex: 'h', skin: 0, hair: 4, style: 'calvo', beard: 'no', cloth: 0, helm: true, x: 0, z: .5, ry: 0, gear: {}, mask: true, line: 'Lee lo que el monolito susurra' },
   { cls: 'montaraz', sex: 'm', skin: 0, hair: 4, style: 'largo', beard: 'no', cloth: 0, helm: true, x: 1.55, z: .1, ry: -.16, gear: { arco: 'largo' }, line: 'Sus flechas abren puertas' },
   { cls: 'sombra', sex: 'm', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, x: 2.85, z: .6, ry: -.3, gear: { arma: 'daga' }, line: 'Conoce cada cofre oculto' },
 ];

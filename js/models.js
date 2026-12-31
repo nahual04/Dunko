@@ -1,21 +1,24 @@
 // Personajes, criaturas y armas low-poly con esqueleto de piezas y animación procedural.
 import * as THREE from 'three';
-import { Geo, makeMat, mulberry, clamp, lerp, damp, smooth } from './geo.js';
+import { Geo, makeMat, mulberry, clamp, lerp, damp, smooth, halo } from './geo.js';
 import { CLASSES, ITEMS, SKINS, HAIRS, CLOTHS } from './data.js';
 
 const PI = Math.PI;
 // Arco vertical con la panza hacia delante cuando el brazo apunta al frente.
 const BOWQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
 const node = (parent, x = 0, y = 0, z = 0) => { const n = new THREE.Group(); n.position.set(x, y, z); parent.add(n); return n; };
+// Las criaturas se repiten mucho: su geometría se construye una vez por especie.
+const kept = {}; let kind = null, part = 0;
 function put(parent, mat, fn, seed = 3) {
-  const g = new Geo(mulberry(seed)); fn(g); if (g.empty) return null;
-  const m = new THREE.Mesh(g.build(), mat); m.castShadow = true; m.receiveShadow = false; parent.add(m); return m;
+  const key = kind && kind + part++; let geo = key && kept[key];
+  if (!geo) { const g = new Geo(mulberry(seed), .55); fn(g); if (g.empty) return null; geo = g.build(); if (key) kept[key] = geo; }
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = false; parent.add(m); return m;
 }
 const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
 
 /* ---------------- armas ---------------- */
 // Las armas apuntan hacia +y con la empuñadura en el origen.
-export function itemGeo(it, g = new Geo(mulberry(5))) {
+export function itemGeo(it, g = new Geo(mulberry(5), .6)) {
   const c = it.c, h = it.g ?? 0x6b4526, e = it.e || 0, dk = shade(c, .6);
   switch (it.k) {
     case 'espada': case 'mandoble': {
@@ -63,6 +66,9 @@ export function itemGeo(it, g = new Geo(mulberry(5))) {
     case 'amuleto':
       for (let i = 0; i < 9; i++) { const a = PI * (.12 + i / 8 * .76); g.ball(.03, 0xcdb27a, { x: Math.cos(a) * .26, y: Math.sin(a) * -.3 + .3 + .12 }); }
       g.at(0, -.0, 0, 0, () => g.ball(.15, c, { e, sy: 1.35 }).lathe([[.09, .13], [.1, .2]], 6, h)); break;
+    case 'antorcha':
+      g.limb([[-.24, .016], [-.22, .024], [.2, .028], [.3, .034]], 7, 0x6b4526).limb([[-.1, .031], [.06, .033]], 7, 0x3a2a26); for (const y of [-.08, -.02, .04]) g.limb([[y, .036], [y + .018, .036]], 7, 0x7a5a3a);
+      g.limb([[.24, .04], [.28, .062], [.42, .07], [.47, .05]], 8, 0x8a7452, { j: .012 }).limb([[.27, .068], [.3, .07]], 8, 0x4b4550).limb([[.4, .076], [.43, .076]], 8, 0x4b4550).ball(.05, 0xff7a22, { y: .47, e: 1.5, d: 1 }); break;
     case 'flecha':
       g.box(.025, .75, .025, 0x9a6a35, { y: -.3 }).slab([[-.05, .44], [.05, .44], [0, .6]], .03, c, { e }).box(.1, .14, .01, 0xe9e0c8, { y: -.3 }).box(.01, .14, .1, 0xe9e0c8, { y: -.3 }); break;
   }
@@ -73,173 +79,262 @@ export function itemMeshGeo(id) { return itemCache[id] ||= itemGeo(typeof id ===
 export const EXTRA = {
   baston: { k: 'baston', c: 0x7fc4ff, g: 0x5b3a26 }, flecha: { k: 'flecha', c: 0xc3ccd4 }, fuego: { k: 'flecha', c: 0xff8a2a, e: 2 },
   hueso: { k: 'espada', c: 0xa79c86, g: 0x5a4a3a }, porra: { k: 'hacha', c: 0x6d6258, g: 0x5a3b26 }, alabarda: { k: 'lanza', c: 0xa892e8, g: 0x2c2740, e: .5 },
-  mazo: { k: 'martillo', c: 0x6b5a4a, g: 0x4a3020 }, arcohueso: { k: 'arco', c: 0xb8ab90, g: 0x6b4526 },
+  antorcha: { k: 'antorcha', c: 0xffa048 }, mazo: { k: 'martillo', c: 0x6b5a4a, g: 0x4a3020 }, arcohueso: { k: 'arco', c: 0xb8ab90, g: 0x6b4526 },
 };
 
 function headgear(g, k, c, trim, e = 0) {
+  const dk = shade(c, .72), lt = shade(c, 1.2), open = (r0, r1) => (r, i) => r >= r0 && r < r1 && i > 0 && i < 4;
   switch (k) {
     case 'capucha':
-      g.lathe([[.25, -.2], [.275, 0], [.26, .16], [.13, .3], [.02, .36]], 8, c, { z: -.045, open: true, skip: (r, i) => r < 2 && i === 1 });
-      g.box(.3, .07, .1, shade(c, .8), { y: .165, z: .19, rx: .3 }).lathe([[.31, -.27], [.25, -.17]], 8, shade(c, .85)); break;
+      g.limb([[-.27, .235, .22, 0, -.05], [-.12, .268, .262, 0, -.04], [.04, .27, .275, 0, -.045], [.16, .235, .25, 0, -.06], [.27, .14, .17, 0, -.1], [.33, .03, .05, 0, -.17]], 12, c, { skip: open(0, 3), open: true });
+      // borde vuelto de la capucha y pico trasero
+      g.tube([[-.2, -.26, .1, .035, .028], [-.225, -.1, .13, .036, .03], [-.205, .06, .165, .036, .03], [-.12, .175, .18, .036, .03], [0, .205, .188, .036, .03], [.12, .175, .18, .036, .03], [.205, .06, .165, .036, .03], [.225, -.1, .13, .036, .03], [.2, -.26, .1, .035, .028]], 6, lt);
+      g.tube([[0, .27, -.14, .09, .07], [0, .22, -.29, .06, .05], [0, .08, -.36, .012]], 6, dk); break;
     case 'yelmo':
-      g.lathe([[.24, -.2], [.265, 0], [.24, .16], [.12, .28], [.01, .33]], 8, c, { v: .03 });
-      g.box(.36, .055, .1, 0x15131a, { y: .0, z: .21 }).box(.05, .3, .08, trim, { y: -.18, z: .225 }).box(.05, .12, .42, trim, { y: .24 }); break;
+      g.limb([[-.24, .2, .205, 0, -.03], [-.12, .235, .245, 0, -.02], [.05, .25, .262, 0, -.01], [.16, .232, .25], [.26, .15, .17, 0, -.01], [.325, .02, .03, 0, -.02]], 12, c, { skip: open(0, 2), open: true });
+      g.tube([[-.18, -.24, .13, .022, .03], [-.205, -.1, .155, .022, .03], [-.19, .05, .18, .022, .03]], 5, trim).tube([[.18, -.24, .13, .022, .03], [.205, -.1, .155, .022, .03], [.19, .05, .18, .022, .03]], 5, trim);
+      g.limb([[.035, .262, .275, 0, -.01], [.05, .272, .286, 0, -.01], [.085, .27, .283, 0, -.01], [.1, .25, .265, 0, -.01]], 12, trim).slab([[-.022, .08], [.022, .08], [.03, -.04], [0, -.07], [-.03, -.04]].reverse(), .03, trim, { z: .262 });
+      g.tube([[0, .1, .285, .02], [0, .25, .2, .024], [0, .345, .02, .026], [0, .29, -.17, .024], [0, .1, -.28, .018]], 5, trim);
+      for (const s of [-1, 1]) g.ball(.028, lt, { x: s * .262, y: .07, z: 0, d: 1 }); g.limb([[-.3, .2, .19, 0, -.08], [-.22, .205, .205, 0, -.05]], 12, dk, { skip: (r, i) => i > 0 && i < 4, open: true }); break;
+    case 'yelmoc':
+      g.limb([[-.22, .22, .23], [-.02, .262, .27], [.14, .245, .25], [.27, .13, .14], [.33, .01]], 10, c); g.box(.36, .055, .1, 0x15131a, { z: .21 }).box(.05, .3, .08, trim, { y: -.18, z: .24 }).box(.05, .12, .42, trim, { y: .24 }); break;
     case 'cuernos': case 'gorro':
-      g.lathe([[.255, .03], [.265, .1], [.2, .24], [.08, .32]], 8, c).lathe([[.275, .02], [.28, .08]], 8, trim).box(.05, .16, .05, trim, { y: -.09, z: .24 });
-      if (k === 'cuernos') for (const s of [-1, 1]) g.lathe([[.075, 0], [.06, .13], [.01, .32]], 5, trim, { x: s * .22, y: .13, rz: -s * 1.0 }); break;
+      g.limb([[.03, .245, .255], [.1, .26, .27], [.2, .215, .225], [.29, .1, .11], [.33, .015]], 12, c).limb([[.015, .262, .275], [.03, .28, .292], [.085, .278, .29], [.1, .258, .27]], 12, trim).slab([[-.024, .05], [.024, .05], [.03, -.05], [0, -.09], [-.03, -.05]].reverse(), .035, trim, { z: .27 });
+      for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2 + .39; g.ball(.02, shade(trim, 1.35), { x: Math.cos(a) * .28, y: .058, z: Math.sin(a) * .292 }); } g.tube([[-.245, .1, 0, .016], [0, .345, 0, .02], [.245, .1, 0, .016]], 5, trim);
+      if (k === 'cuernos') for (const s of [-1, 1]) g.tube([[s * .22, .12, 0, .07], [s * .34, .15, .01, .062], [s * .43, .25, .03, .044], [s * .45, .38, .05, .02], [s * .43, .46, .06, .004]], 7, 0xe2d9c0); break;
     case 'corona':
-      g.lathe([[.24, .08], [.25, .17]], 8, c, { v: .03 });
-      for (let i = 0; i < 6; i++) g.cyl(0, .06, .15, 4, c, { x: Math.sin(i * PI / 3) * .21, z: Math.cos(i * PI / 3) * .21, y: .17 });
-      g.ball(.04, trim, { z: .25, y: .13, e: .8 }); break;
-    case 'mitra':
-      g.lathe([[.24, -.22], [.27, 0], [.25, .2], [.17, .46], [.05, .56]], 6, c, { v: .03 });
-      g.box(.1, .5, .04, 0x1a1822, { y: -.22, z: .235 }).box(.3, .06, .04, 0x1a1822, { y: .03, z: .235 });
-      for (const s of [-1, 1]) g.box(.06, .035, .03, 0xdff2ff, { x: s * .085, y: .042, z: .25, e: 1.6 }); break;
+      g.limb([[.075, .222, .232], [.085, .24, .25], [.17, .245, .255], [.18, .225, .235]], 14, c); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + PI / 2; g.at(Math.cos(a) * .235, .17, Math.sin(a) * .245, 0, g => g.cyl(.004, .045, i ? .11 : .17, 4, c).ball(.018, trim, { y: i ? .11 : .17, e: .6 })); } g.ball(.032, trim, { z: .255, y: .125, e: .8, d: 1 }); break;
+    case 'mitra': // tocado rúnico: rostro a la vista
+      g.limb([[-.27, .225, .21, 0, -.05], [-.1, .255, .25, 0, -.04], [.06, .26, .268, 0, -.02], [.2, .235, .24, 0, -.02], [.42, .17, .15, 0, -.03], [.55, .05, .04, 0, -.04]], 12, c, { skip: open(0, 2), open: true });
+      g.limb([[.045, .266, .275, 0, -.015], [.06, .276, .287, 0, -.015], [.12, .272, .28, 0, -.015], [.135, .25, .26, 0, -.015]], 12, trim).slab([[0, .42], [-.055, .28], [0, .14], [.055, .28]], .03, trim, { z: .215, rx: -.22 }).ball(.035, 0x8fd0ff, { y: .285, z: .215, e: 1.6, d: 1 });
+      for (const s of [-1, 1]) g.tube([[s * .2, .02, .12, .035, .012], [s * .21, -.2, .14, .035, .012], [s * .19, -.42, .16, .04, .012]], 4, trim); break;
+    case 'mitrac':
+      g.limb([[-.22, .23, .24], [0, .265, .27], [.2, .245, .25], [.46, .16, .16], [.56, .04]], 8, c); g.box(.1, .5, .04, 0x1a1822, { y: -.22, z: .25 }).box(.3, .06, .04, 0x1a1822, { y: .03, z: .255 }); for (const s of [-1, 1]) g.box(.06, .035, .03, 0xdff2ff, { x: s * .085, y: .042, z: .27, e: 1.6 }); break;
   }
 }
 
 /* ---------------- humanoides ---------------- */
-/** p: h altura, w ancho, skin, colores, estilo. Devuelve el "rig" con nodos animables. */
+// Siluetas del torso por sexo: [y, medio ancho, medio fondo, adelanto]
+const TORSO = {
+  h: [[-.09, .165, .115], [.03, .16, .112], [.14, .16, .108], [.29, .205, .13, .008], [.4, .222, .128, .004], [.48, .165, .1], [.54, .08, .075], [.6, .068, .068]],
+  m: [[-.09, .178, .122], [.02, .162, .112], [.135, .122, .09], [.27, .158, .118, .012], [.34, .168, .128, .018], [.42, .166, .108, .006], [.49, .118, .08], [.54, .062, .06], [.6, .052, .054]],
+};
+/** p: w ancho, bulk grosor, colores y capas de ropa. Devuelve el "rig" con nodos animables. */
 function humanoid(p, mat, fem = false) {
-  const G = new THREE.Group(), body = node(G, 0, .8), hips = node(body), torso = node(body, 0, .02);
-  const W = p.w ?? 1, B = p.bulk ?? 1, thin = p.thin, sh = (fem ? .225 : .265) * W, hw = (fem ? .115 : .105) * W;
-  const main = p.main, alt = p.alt, trim = p.trim, skin = p.skin, boots = p.boots ?? 0x3b2a22, sleeve = p.sleeve ?? main, glove = p.glove ?? skin;
-  const R = { group: G, body, hips, torso, mat, legs: [], arms: [], fem, base: .8 };
-  // piernas
+  const leg = p.leg ?? .45, base = leg + .49, G = new THREE.Group(), body = node(G, 0, base), hips = node(body), torso = node(body, 0, .02);
+  const W = p.w ?? 1, B = p.bulk ?? 1, thin = p.thin, sh = (fem ? .192 : .238) * W, hw = (fem ? .088 : .092) * W, lm = (fem ? .86 : 1) * B;
+  const main = p.main, alt = p.alt, trim = p.trim ?? 0xc9a54a, skin = p.skin, boots = p.boots ?? 0x4a3226, sleeve = p.sleeve ?? main, glove = p.glove ?? skin, pants = p.pants ?? shade(main, .55), leather = p.belt ?? 0x5a3a26;
+  const R = { group: G, body, hips, torso, mat, legs: [], arms: [], fem, base, W };
+  // ---- piernas
   for (const s of [1, -1]) {
-    const a = node(hips, s * hw, 0), k = node(a, 0, -.38);
-    if (thin) { put(a, mat, g => g.box(.07, .36, .07, skin, { y: -.38, b: .02, bb: .02 }).ball(.06, skin, { y: -.38 })); put(k, mat, g => g.box(.06, .36, .06, skin, { y: -.37 }).box(.11, .07, .24, skin, { y: -.42, z: .05, b: .02 })); }
-    else {
-      put(a, mat, g => g.box(.17 * B, .42, .19 * B, p.pants ?? shade(main, .6), { y: -.4, tx: 1.15, tz: 1.1, bb: .02 }));
-      put(k, mat, g => g.box(.17 * B, .3, .19 * B, boots, { y: -.34, tx: 1.15 }).box(.18 * B, .13, .33 * B, shade(boots, .85), { y: -.42, z: .05, b: .05 }).box(.21 * B, .06, .23 * B, trim ?? shade(boots, 1.4), { y: -.07 }));
+    const a = node(hips, s * hw, 0), k = node(a, 0, -leg);
+    if (thin) {
+      put(a, mat, g => g.limb([[-leg, .045, .05], [-leg + .05, .03], [-.08, .032], [.0, .055]], 6, skin)); put(k, mat, g => g.limb([[-.43, .036], [-.38, .024], [-.1, .03], [-.02, .045]], 6, skin).tube([[0, -.42, -.05, .03], [0, -.45, .05, .04, .03], [0, -.465, .17, .045, .02]], 6, skin).ball(.045, shade(skin, .9), { z: .03, d: 1 }));
+    } else {
+      put(a, mat, g => {
+        g.limb([[-leg - .03, .062 * lm, .068 * lm], [-leg * .6, .078 * lm, .088 * lm, 0, .006], [-.1, .096 * lm, .104 * lm], [.05, .088 * lm, .1 * lm]], 9, pants);
+        g.limb([[-leg - .05, .07 * lm, .076 * lm], [-leg + .01, .085 * lm, .09 * lm], [-leg + .08, .074 * lm, .082 * lm]], 9, fem ? boots : shade(pants, .9), { j: .008 });
+        if (fem) g.limb([[-leg + .02, .078, .086], [-leg + .15, .092, .1], [-leg + .19, .094, .102], [-leg + .2, .076, .084]], 9, shade(boots, 1.25)).box(.018, .1, .02, trim, { x: s * .09, y: -leg + .08 });
+        if (p.greave) g.limb([[-leg * .8, .085 * lm, .09 * lm, 0, .012], [-leg * .45, .102 * lm, .108 * lm, 0, .012], [-leg * .3, .1 * lm, .1 * lm, 0, .012]], 9, p.greave, { skip: (r, i) => i > 4 });
+      });
+      put(k, mat, g => {
+        g.limb([[-.44, .05 * lm, .058 * lm], [-.32, .056 * lm, .062 * lm, 0, -.004], [-.15, .07 * lm, .078 * lm, 0, -.012], [-.02, .064 * lm, .07 * lm]], 9, boots);
+        if (!fem) g.limb([[-.15, .078 * lm, .084 * lm, 0, -.008], [-.11, .096 * lm, .1 * lm, 0, -.008], [-.05, .09 * lm, .096 * lm, 0, -.005], [-.03, .07 * lm, .074 * lm]], 9, shade(boots, 1.35), { j: .01 });
+        // pie: del talón a la punta, con suela y hebillas
+        g.limb([[-.09, .04 * B, .035, 0, .018], [-.05, .054 * B, .062, 0, .0], [.04, .05 * B, .064, 0, -.006], [.12, .058 * B, .042, 0, .016], [.19, .048 * B, .03, 0, .028], [.22, .02 * B, .016, 0, .04]], 9, boots, { rx: PI / 2, y: -.43 });
+        g.slab([[-.05, -.1], [.05, -.1], [.062, .1], [.04, .22], [-.04, .22], [-.062, .1]].map(q => [q[0] * B, q[1]]), .024, shade(boots, .5), { rx: PI / 2, y: -.48 }); for (const y of [-.36, -.24]) g.limb([[y, .064 * lm, .07 * lm, 0, -.004], [y + .024, .066 * lm, .072 * lm, 0, -.004]], 9, shade(boots, .65)).box(.03, .034, .012, trim, { y: y - .004, z: .07 * lm });
+        if (p.greave) { g.limb([[-.4, .066 * lm, .078 * lm, 0, .006], [-.18, .084 * lm, .094 * lm, 0, .006], [-.06, .08 * lm, .094 * lm, 0, .01]], 9, p.greave, { skip: (r, i) => i > 4 }); g.ball(.075 * lm, shade(p.greave, 1.1), { z: .04, y: .005, d: 1, sz: .75 }).slab([[0, .05], [-.03, 0], [0, -.06], [.03, 0]], .02, trim, { z: .102 * lm }); }
+      });
     }
     R.legs.push(a, k);
   }
-  // torso
+  // ---- torso
+  const T = TORSO[fem ? 'm' : 'h'].map(([y, x, z, o = 0]) => [y, x * (y > .52 ? 1 : W * (y < .2 ? B ** .7 : 1)), z * (y > .52 ? 1 : B ** .8), 0, o]), grow = (k, a, b) => T.filter(r => r[0] >= a && r[0] <= b).map(([y, x, z, q, o]) => [y, x + k, z + k, q, o]);
+  const front = y => { for (let i = 1; i < T.length; i++) if (T[i][0] >= y) { const [a, b] = [T[i - 1], T[i]], f = (y - a[0]) / (b[0] - a[0]); return lerp(a[2] + a[4], b[2] + b[4], f); } return .07; };
   put(torso, mat, g => {
     if (thin) {
-      g.box(.07, .5, .07, skin, { y: 0 }).box(.24, .12, .14, skin, { y: -.06, b: .03 });
-      for (let i = 0; i < 4; i++) g.box((.4 - Math.abs(i - 2) * .03) * W, .05, .24, shade(skin, 1 - i * .03), { y: .18 + i * .095, b: .015, rx: .1 });
-      g.box(.46 * W, .07, .1, skin, { y: .5 });
-      if (p.rag) g.box(.36, .42, .22, p.rag, { y: -.42, tx: .8, j: .05 }).box(.4, .07, .26, shade(p.rag, .6), { y: -.04 });
-    } else {
-      const wa = fem ? .15 : .185, ch = fem ? .215 : .25, hp = fem ? .2 : .19;
-      const prof = [[hp * W * B, -.08], [wa * W * B, .12], [ch * W * B, .34], [(ch + .02) * W, .46], [.1, .56]];
-      g.lathe(prof, 8, p.chest ?? main, { sz: .72, v: .04 });
-      g.box(hp * 2.15 * W * B, .075, .31 * B, p.belt ?? 0x4a2f20, { y: .02 }).box(.09, .09, .04, trim ?? 0xd0a045, { y: .012, z: .16 * B });
-      // faldón frontal y trasero
-      g.slab([[-.09, 0], [.09, 0], [.11, -.36], [0, -.42], [-.11, -.36]], .03, alt, { y: .03, z: .15 * B, rx: -.08 });
-      g.box(hp * 2 * W * B, .26, .27 * B, shade(p.skirt ?? main, .85), { y: -.2, tx: .95 });
-      if (p.strap !== 0) g.box(.06, .62, .33, p.strap ?? 0x4a2f20, { y: -.02, rz: .55, x: .15, sz: .95 });
-      if (p.plate) { g.lathe([[wa * W * B + .02, .1], [(ch + .035) * W * B, .33], [(ch + .03) * W, .45], [.12, .53]], 8, p.plate, { sz: .76, v: .03 }); g.slab([[0, .1], [-.07, 0], [0, -.1], [.07, 0]], .04, trim, { y: .34, z: .2 * W * B }); }
-      if (p.fur) for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2; g.ball(.13, p.fur, { x: Math.sin(a) * .25 * W, z: Math.cos(a) * .17, y: .5, j: .06 }); }
+      g.limb([[-.05, .1, .06], [.02, .14, .075], [.06, .06, .05]], 8, skin); for (let i = 0; i < 6; i++) g.ball(.038, shade(skin, .92), { y: .08 + i * .075, z: -.03, d: 1, sy: .75 });
+      for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const y = .16 + i * .075, w = (.2 - Math.abs(i - 2.6) * .022) * W; g.tube([[0, y + .02, -.05, .018], [s * w * .8, y + .015, -.05, .02], [s * w, y - .01, .03, .02], [s * w * .7, y - .035, .105, .018], [s * .03, y - .04, .125, .014]], 5, shade(skin, 1 - i * .02)); }
+      g.box(.05, .3, .03, skin, { y: .14, z: .12, b: .01 }); for (const s of [-1, 1]) g.tube([[0, .5, .06, .022], [s * .13, .53, .04, .024], [s * .24 * W, .48, -.01, .03]], 5, skin).slab([[s * .06, .46], [s * .2, .48], [s * .13, .26]], .02, skin, { z: -.085 });
+      if (p.rag) { g.limb([[-.06, .15, .1], [0, .165, .105], [.03, .15, .095]], 9, shade(p.rag, .6)); g.tube([[-.2, .5, .06, .05, .015], [0, .3, .14, .05, .015], [.16, .05, .1, .05, .015]], 4, p.rag).tube([[-.2, .5, -.02, .05, .015], [0, .3, -.1, .05, .015], [.16, .05, -.09, .05, .015]], 4, p.rag); }
+      return;
     }
+    const chest = p.chest ?? main;
+    g.limb(T.filter(r => r[0] < .5), 14, chest).limb(T.filter(r => r[0] > .47).concat([[.68, fem ? .05 : .064, fem ? .052 : .066]]), 10, p.hidden ? main : skin);
+    if (p.shirt !== 0) g.limb([[.45, fem ? .13 : .15, .1], [.5, fem ? .105 : .125, .093], [.535, .088, .088], [.55, .076, .078]], 12, p.shirt ?? 0xd9cdb4, { j: .008 });
+    // costuras, cierre y pespuntes
+    const zf = y => front(y) + .004; if (!p.plate) { for (const y of [.12, .19, .26, .33, .4]) g.at(0, y, zf(y), 0, g => fem ? g.box(.075 - (y > .3 ? .02 : 0), .008, .01, shade(leather, .8), { rz: .5 }).box(.075 - (y > .3 ? .02 : 0), .008, .01, shade(leather, .8), { rz: -.5 }) : g.ball(.013, trim, { x: .02 })); for (const s of [-1, 1]) g.tube([.1, .22, .32, .44].map(y => { const q = front(y), r = T.find(r => r[0] >= y) || T[4]; return [s * r[1] * .56, y, q * .87, .008, .006]; }), 4, shade(chest, .7)); }
+    if (fem && !p.plate) g.limb(grow(.012, .0, .3).map((r, i, L) => i === L.length - 1 ? [.25, r[1] - .004, r[2] - .003, 0, r[4]] : r), 14, p.bodice ?? leather);
+    // cinturón con hebilla, bolsas y daga
+    const w0 = T[1][1] + .012, d0 = T[1][2] + .012; g.limb([[-.015, w0, d0], [-.01, w0 + .012, d0 + .012], [.045, w0 + .008, d0 + .008], [.05, w0 - .004, d0 - .004]], 14, leather); g.box(.075, .072, .02, trim, { y: -.018, z: d0 + .012, b: .01 }).box(.04, .036, .024, shade(leather, .6), { y: 0, z: d0 + .014 });
+    if (p.pouch !== 0) { g.box(.085, .1, .06, shade(leather, 1.25), { x: w0 * .8, y: -.1, z: d0 * .62, ry: .7, b: .02, bb: .02 }).box(.09, .045, .066, shade(leather, .85), { x: w0 * .8, y: -.035, z: d0 * .62, ry: .7, b: .012 }).ball(.01, trim, { x: w0 * .8 + .026, y: -.03, z: d0 * .62 + .034 }); g.limb([[-.12, .024], [-.1, .036], [-.05, .032], [-.03, .016]], 7, 0x9a6a4a, { x: -w0 * .72, z: d0 * .8 }); g.at(-w0 - .015, -.02, -.01, 0, g => g.limb([[-.2, .008, .012], [-.17, .018, .026], [0, .022, .032]], 6, shade(leather, .7)).limb([[0, .012], [.08, .015], [.09, .02]], 6, 0x2f2430).box(.03, .015, .075, trim, { y: -.002 }), 1, .1, -.12); }
+    if (p.strap !== 0) { const y = [.44, .3, .14, .03], S = y.map((q, i) => [lerp(.15, -.15, i / 3) * W, q, front(q) * (1 - Math.abs(i - 1.5) * .12) + .018 + (p.plate ? .03 : 0), .026, .008]); g.tube(S, 4, leather).tube([[.17 * W, .47, 0, .026, .012], [.1 * W, .34, -.14 * B, .026, .008], [-.12 * W, .08, -.13 * B, .026, .008]], 4, leather); g.at(S[1][0], S[1][1], S[1][2] + .006, 0, g => g.box(.05, .05, .014, trim, { rz: .75, c: 1 })); }
+    if (p.quilt) for (let i = -2; i < 3; i++) g.tube([.14, .24, .34, .43].map(y => [i * .055 * W, y, front(y) * Math.sqrt(Math.max(.2, 1 - (i * .055 / .2) ** 2)) + .004, .006, .006]), 4, shade(chest, .72));
+    if (p.plate) {
+      g.limb(grow(.02, .1, .45), 14, p.plate); g.tube([.13, .24, .33, .42].map(y => [0, y, front(y) + .028, .022, .012]), 5, shade(p.plate, 1.25)); const r = T.find(r => r[0] >= .13), q = T.find(r => r[0] >= .4); g.limb([[r[0] - .03, r[1] + .024, r[2] + .024, 0, r[4]], [r[0] + .005, r[1] + .032, r[2] + .032, 0, r[4]], [r[0] + .02, r[1] + .024, r[2] + .024, 0, r[4]]], 14, trim); g.tube([-1, -.5, 0, .5, 1].map(i => [i * q[1] * .72, .43 - (1 - i * i) * .05, front(.4) + .024 - i * i * .05, .012, .012]), 5, trim); g.slab([[0, .06], [-.045, 0], [0, -.06], [.045, 0]], .025, trim, { y: .28, z: front(.28) + .035 });
+    }
+    if (p.fur) for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) { const a = (i + r * .5) / 16 * PI * 2, c = Math.cos(a), s = Math.sin(a), w = (.12 + r * .07) * W; g.tube([[c * w, .55 - r * .045, s * w * .72, .045, .03], [c * (w + .075), .52 - r * .06, s * (w + .06) * .75, .04, .025], [c * (w + .1), .455 - r * .06, s * (w + .08) * .78, .006]], 5, shade(p.fur, .86 + (i * 7 % 5) * .06)); }
+    if (p.scarf) { g.limb([[.46, .15, .125, 0, .01], [.5, .165, .14, 0, .012], [.55, .14, .125, 0, .006], [.585, .105, .1]], 11, p.scarf, { j: .018 }).tube([[.05, .5, .13, .045, .02], [.09, .38, .165, .05, .014], [.075, .24, .165, .055, .012], [.1, .16, .16, .05, .008]], 5, shade(p.scarf, .88)); }
+    if (p.mantle) { g.cloth([[.25, .3 * W, .235, -.01], [.38, .275 * W, .21, -.005], [.48, .19 * W, .15], [.545, .11, .1]], -PI, PI, 19, p.mantle, { fold: .018, hem: .025, lining: shade(p.mantle, .5) }); g.ball(.03, trim, { y: .475, z: .155, d: 1 }).ball(.016, 0xffffff, { y: .478, z: .182, d: 1 }); }
+    if (p.pack) g.at(0, .26, -.215 * B ** .8, 0, g => { g.box(.27, .32, .15, p.pack, { c: 1, b: .035, bb: .04 }).box(.285, .13, .165, shade(p.pack, .8), { y: .06, b: .03 }).box(.2, .13, .06, shade(p.pack, 1.15), { y: -.15, z: -.09, b: .02, bb: .02 }); for (const s of [-1, 1]) g.box(.025, .26, .012, leather, { x: s * .08, y: -.12, z: -.085 }).box(.04, .035, .016, trim, { x: s * .08, y: .035, z: -.09 }); g.limb([[-.18, .058], [-.16, .066], [.16, .066], [.18, .058]], 9, 0xa88a5c, { rz: PI / 2, y: .225, z: -.01 }); for (const s of [-1, 1]) g.limb([[s * .1 - .012, .07], [s * .1 + .012, .07]], 9, leather, { rz: PI / 2, y: .225, z: -.01 }); });
+    if (p.pack) for (const s of [-1, 1]) g.tube([[s * .12, .5, -.1, .024, .008], [s * .13, .515, .02, .024, .01], [s * .135, .38, front(.36) + .012, .024, .008], [s * .15, .22, front(.22) * .7, .022, .008]], 4, leather);
   });
-  // brazos
+  // ---- faldón partido: delante y detrás siguen a las piernas
+  if (!thin && p.skirt !== 0) {
+    const c = p.skirt ?? main, len = p.long ?? (fem ? .44 : .3), rx = T[1][1] + .014, rz = T[1][2] + .014, fl = fem ? .085 : .055; R.skirt = [];
+    for (const f of [1, -1]) { const n = node(hips, 0, .02); put(n, mat, g => {
+      const rows = [[-len, rx + fl, rz + fl], [-len + .035, rx + fl * .97, rz + fl * .97], [-len * .5, rx + fl * .6, rz + fl * .6], [.015, rx, rz]], a0 = f > 0 ? -.12 : PI - .12, a1 = f > 0 ? PI + .12 : 2 * PI + .12, slit = f > 0 && (fem || p.slit) ? { skip: (r, i) => r < 2 && i > 5 && i < 8 } : {};
+      g.cloth(rows, a0, a1, 15, c, { fold: .016, lining: shade(c, .45), ...slit }); g.cloth(rows.slice(0, 2).map(r => [r[0], r[1] + .005, r[2] + .005]), a0, a1, 15, p.hem ?? trim, { fold: .016, ...slit });
+      if (f > 0 && alt) { const L = len * (fem ? .92 : 1.12); g.tube([[0, .02, rz + .012, .07, .008], [0, -L * .55, rz + fl * .62 + .018, .078, .008], [0, -L, rz + fl + .02, .085, .008]], 4, alt).tube([[0, -L + .005, rz + fl + .021, .088, .01], [0, -L - .035, rz + fl + .024, .05, .01], [0, -L - .07, rz + fl + .026, .006, .008]], 4, trim); }
+      if (p.tasset) for (const s of [-1, 1]) g.tube([[s * rx * .72, .0, f * rz * .8, .07, .016], [s * rx * .85, -.12, f * (rz * .85 + .03), .08, .018], [s * rx * .92, -.2, f * (rz * .85 + .045), .06, .014]], 6, p.tasset);
+    }); R.skirt.push(n); }
+  }
+  // ---- brazos
   for (const s of [1, -1]) {
-    const a = node(torso, s * sh, .44), el = node(a, 0, -.27), h = node(el, 0, -.3);
-    if (thin) { put(a, mat, g => g.box(.055, .27, .055, skin, { y: -.27 }).ball(.065, skin)); put(el, mat, g => g.box(.05, .26, .05, skin, { y: -.27 }).box(.09, .1, .08, skin, { y: -.35, b: .02 })); }
+    const a = node(torso, s * sh, .435), el = node(a, 0, -.27), h = node(el, 0, -.3);
+    if (thin) { put(a, mat, g => g.limb([[-.27, .036], [-.22, .022], [-.05, .025], [.01, .045]], 6, skin)); put(el, mat, g => { g.limb([[-.27, .028], [-.2, .02], [-.05, .024], [0, .036]], 6, skin); fist(g, skin, s, .95); }); }
     else {
-      put(a, mat, g => { g.box(.14 * B, .3, .15 * B, sleeve, { y: -.28, tx: 1.15, tz: 1.1 }); if (p.pad) g.ball(.15 * B, p.pad, { y: .0, sy: .8, sx: 1.05 }).lathe([[.165 * B, -.05], [.15 * B, .0]], 7, trim); });
-      put(el, mat, g => g.box(.13 * B, .22, .14 * B, p.bracer ?? shade(alt, .8), { y: -.22, tx: 1.1 }).box(.14 * B, .15, .15 * B, glove, { y: -.36, b: .03, bb: .03 }));
+      put(a, mat, g => {
+        g.limb([[-.285, .046 * lm], [-.16, .06 * lm, .064 * lm], [-.05, .07 * lm, .076 * lm], [.03, .064 * lm, .07 * lm], [.075, .025 * lm]], 9, sleeve); if (!p.pad) g.limb([[-.13, .073 * lm, .078 * lm], [-.1, .086 * lm, .09 * lm], [.0, .083 * lm, .088 * lm], [.06, .055 * lm, .06 * lm], [.085, .012]], 9, shade(sleeve, .85), { j: .006 });
+        if (p.pad) { const k = lm * (fem ? .95 : 1); for (let i = 0; i < 3; i++) g.limb([[-.13 + i * .055, (.094 + i * .008) * k, (.1 + i * .008) * k, s * .01], [-.075 + i * .055, (.106 + i * .004) * k, (.112 + i * .004) * k, s * .01], [-.01 + i * .055, .085 * k, .09 * k, s * .004]], 10, shade(p.pad, .86 + i * .12)); g.limb([[.04, .098 * k, .102 * k], [.085, .075 * k, .08 * k], [.115, .02 * k]], 10, shade(p.pad, 1.1)); g.limb([[-.14, .098 * k, .104 * k, s * .01], [-.122, .104 * k, .11 * k, s * .01]], 10, trim); }
+      });
+      put(el, mat, g => {
+        g.limb([[-.25, .034 * lm, .038 * lm], [-.12, .046 * lm, .05 * lm], [-.02, .05 * lm], [.03, .04 * lm]], 9, sleeve); const c = p.bracer ?? shade(leather, 1.1);
+        g.limb([[-.25, .042 * lm, .046 * lm], [-.235, .046 * lm, .05 * lm], [-.09, .06 * lm, .064 * lm], [-.06, .064 * lm, .068 * lm], [-.05, .05 * lm]], 9, c); for (const y of [-.21, -.16, -.11]) g.limb([[y, .052 * lm, .056 * lm], [y + .012, .053 * lm, .057 * lm]], 9, shade(c, .65)); g.limb([[-.068, .066 * lm, .07 * lm], [-.05, .067 * lm, .071 * lm]], 9, trim); fist(g, glove, s, (fem ? .88 : 1.04) * B ** .6);
+      });
     }
     R.arms.push(a, el, h);
   }
-  // cabeza
-  const head = R.head = node(torso, 0, p.neck ?? .72);
+  // ---- cabeza
+  const head = R.head = node(torso, 0, p.neck ?? .715); head.scale.setScalar(p.hs ?? (fem ? .8 : .84));
   if (p.skull) put(head, mat, g => {
-    g.lathe([[.13, -.1], [.2, .02], [.2, .14], [.1, .24]], 7, skin, { sz: 1.05 }).box(.2, .09, .16, shade(skin, .92), { y: -.18, z: .06, b: .02 });
-    for (const s of [-1, 1]) g.box(.09, .08, .05, 0x120d14, { x: s * .075, y: .0, z: .175 }).box(.04, .035, .03, p.eye ?? 0xff7a3a, { x: s * .075, y: .02, z: .197, e: 2.2 });
-    g.box(.035, .05, .03, 0x120d14, { y: -.07, z: .19 });
-    for (let i = -2; i < 3; i++) g.box(.022, .04, .02, 0xf2ead6, { x: i * .035, y: -.13, z: .15 });
+    g.limb([[-.1, .11, .12, 0, .02], [-.02, .165, .17, 0, .01], [.08, .195, .205], [.18, .165, .18, 0, -.01], [.26, .07, .09, 0, -.02], [.275, .01, .01, 0, -.02]], 10, skin).tube([[-.13, -.06, .02, .03], [-.115, -.17, .08, .03], [0, -.195, .165, .04, .03], [.115, -.17, .08, .03], [.13, -.06, .02, .03]], 6, shade(skin, .92));
+    for (const s of [-1, 1]) g.ball(.05, 0x120d14, { x: s * .075, y: .025, z: .155, d: 1 }).ball(.02, p.eye ?? 0xff7a3a, { x: s * .075, y: .025, z: .2, e: 2.2, d: 1 }).tube([[s * .02, .075, .2, .018], [s * .08, .095, .195, .022], [s * .15, .06, .13, .016]], 5, skin).tube([[s * .06, -.035, .185, .018], [s * .13, -.03, .14, .024], [s * .175, 0, .05, .014]], 5, skin);
+    g.slab([[-.022, -.045], [.022, -.045], [0, .012]], .02, 0x120d14, { z: .185 }); for (let i = -3; i < 4; i++) g.box(.02, .035, .02, 0xf2ead6, { x: i * .026, y: -.115, z: .15 - i * i * .004, b: .006 }).box(.019, .03, .02, 0xe2d9c0, { x: i * .025, y: -.158, z: .165 - i * i * .005 });
   });
-  else if (!p.nohead) put(head, mat, g => {
-    const f = fem ? .94 : 1;
-    g.lathe([[.1, -.2], [.17 * f, -.1], [.2, .04], [.19, .15], [.09, .23]], 8, skin, { sz: 1.02, v: .025 }).cyl(.075, .085, .14, 6, shade(skin, .85), { y: -.28 });
-    g.box(.05, .07, .07, shade(skin, 1.06), { y: -.055, z: .185, tz: .4 });
-    for (const s of [-1, 1]) {
-      g.box(.068, fem ? .066 : .055, .02, 0xffffff, { x: s * .08, y: .0, z: .182, e: .15, v: 0 }).box(.034, fem ? .06 : .05, .02, p.eyec ?? 0x2a1e1a, { x: s * .074, y: .002, z: .19, v: 0 });
-      g.box(.09, .022, .03, p.browc ?? 0x2a1e1a, { x: s * .082, y: .078, z: .182, rz: s * (p.angry ? .35 : fem ? .02 : .1) }).ball(.045, skin, { x: s * .195, y: -.02 });
-      if (p.ears) g.cyl(0, .055, .3, 4, skin, { x: s * .2, y: 0, rz: -s * 1.2 });
-      if (p.tusk) g.cyl(0, .03, .12, 4, 0xf2ead6, { x: s * .07, y: -.12, z: .19 });
-    }
-    g.box(fem ? .06 : .08, .018, .02, shade(skin, .62), { y: -.112, z: .165 });
-  });
-  R.L = R.legs; [R.lL, R.lLk, R.lR, R.lRk] = R.legs; [R.aL, R.aLe, R.handL, R.aR, R.aRe, R.handR] = R.arms;
+  else if (!p.nohead) put(head, mat, g => face(g, p, fem));
+  [R.lL, R.lLk, R.lR, R.lRk] = R.legs; [R.aL, R.aLe, R.handL, R.aR, R.aRe, R.handR] = R.arms;
   // Con la persona mirando a +z, su izquierda es +x.
   R.handR.rotation.x = PI / 2; R.gear = {};
   return R;
 }
+/** Puño cerrado alrededor de una empuñadura que apunta al frente. */
+function fist(g, c, s, k = 1) {
+  g.limb([[-.335, .02 * k, .034 * k], [-.3, .028 * k, .042 * k], [-.26, .026 * k, .036 * k], [-.235, .026 * k, .03 * k]], 7, c, { x: s * .012 });
+  for (let i = 0; i < 4; i++) { const z = (.033 - i * .022) * k; g.tube([[s * .022, -.318, z, .0125 * k], [s * .014, -.35 - (i === 1 || i === 2 ? .006 : 0), z, .0125 * k], [-s * .016, -.352, z, .012 * k], [-s * .032, -.325, z, .01 * k]], 5, shade(c, .94 + (i % 2) * .08)); }
+  g.tube([[0, -.27, .035 * k, .015 * k], [-s * .024, -.29, .052 * k, .014 * k], [-s * .036, -.322, .044 * k, .01 * k]], 5, c);
+}
+/** Rostro: mandíbula, ojos, cejas, nariz y labios distintos en hombre y mujer. */
+function face(g, p, fem) {
+  const skin = p.skin, dk = shade(skin, .74), brow = p.browc ?? 0x2a1e1a, warm = new THREE.Color(skin).lerp(new THREE.Color(0xc8503c), .16).getHex();
+  g.limb(fem ? [[-.215, .035, .035, 0, .095], [-.18, .078, .085, 0, .065], [-.11, .128, .14, 0, .03], [-.02, .163, .175, 0, .01], [.07, .175, .186], [.16, .158, .172, 0, -.005], [.225, .09, .105, 0, -.01], [.245, .02, .02, 0, -.01]]
+    : [[-.235, .062, .05, 0, .09], [-.195, .108, .1, 0, .06], [-.12, .15, .152, 0, .028], [-.02, .17, .178, 0, .01], [.07, .178, .19], [.16, .162, .176, 0, -.005], [.225, .095, .11, 0, -.01], [.245, .02, .02, 0, -.01]], 14, skin);
+  for (const s of [-1, 1]) {
+    const x = s * .072, zE = fem ? .166 : .168; // cuenca, globo, iris, párpado
+    g.ball(.042, dk, { x, y: .004, z: zE - .014, d: 1, sy: .72, sz: .6, sx: 1.1 }).ball(.034, 0xf4ede0, { x, y: .002, z: zE - .002, d: 1, sy: fem ? .82 : .6, sz: .62, sx: 1.08, e: .06, v: 0 }).ball(.018, p.eyec ?? 0x4a3220, { x: x - s * .003, y: .002, z: zE + .013, d: 1, sz: .5, sy: fem ? 1.1 : .95, v: 0 }).ball(.006, 0xffffff, { x: x + .006, y: .012, z: zE + .023, e: .5 });
+    g.tube([[x - s * .036, .006, zE + .006, .006], [x, fem ? .031 : .022, zE + .018, fem ? .009 : .007], [x + s * .038, fem ? .014 : .004, zE - .006, .006], ...(fem ? [[x + s * .056, .026, zE - .022, .002]] : [])], 5, fem ? 0x1c1214 : shade(skin, .5));
+    g.tube([[x - s * .042, fem ? .05 : .046, zE + .018, fem ? .007 : .012], [x, (fem ? .066 : .058) + (p.angry ? .01 : 0), zE + .018, fem ? .0075 : .015], [x + s * .05, (fem ? .054 : .046) + (p.angry ? .045 : 0), zE - .012, fem ? .003 : .006]], 5, brow);
+    if (p.ears) g.tube([[s * .16, .0, 0, .05, .025], [s * .27, .035, -.02, .052, .018], [s * .4, .09, -.05, .03, .01], [s * .5, .12, -.08, .004]], 6, skin).tube([[s * .19, .005, .022, .025, .008], [s * .3, .045, 0, .024, .008], [s * .38, .08, -.03, .008]], 4, warm);
+    else g.ball(.036, skin, { x: s * (fem ? .168 : .178), y: -.012, z: -.005, d: 1, sx: .45, sy: 1.25 }); if (p.tusk) g.tube([[s * .06, -.12, .15, .018], [s * .066, -.08, .18, .012], [s * .062, -.045, .185, .002]], 5, 0xf2ead6);
+  }
+  const big = p.nose ?? (fem ? .82 : 1.12); g.tube([[0, .035, .172, .011 * big, .012], [0, -.01, .19, .014 * big, .016], [0, -.05, .2 + (big - 1) * .05, .021 * big, .02], [0, -.066, .182, .012 * big, .008]], 7, shade(skin, 1.07)); for (const s of [-1, 1]) g.ball(.013 * big, shade(skin, .96), { x: s * .017 * big, y: -.056, z: .182, d: 1 });
+  const lip = fem ? new THREE.Color(skin).lerp(new THREE.Color(0xb02f3a), .55).getHex() : shade(skin, .68), y = -.112, m = fem ? .012 : .022; g.at(0, 0, m, 0, g => g.tube([[-.038, y, .143, .003], [-.014, y + (fem ? .007 : .003), .162, fem ? .0075 : .005], [0, y + .004, .165, fem ? .006 : .005], [.014, y + (fem ? .007 : .003), .162, fem ? .0075 : .005], [.038, y, .143, .003]], 5, lip).tube([[-.03, y - .008, .146, .003], [0, y - (fem ? .014 : .01), .161, fem ? .0095 : .006], [.03, y - .008, .146, .003]], 5, shade(lip, 1.15)));
+  if (!fem && !p.ears) g.ball(.03, shade(skin, 1.03), { y: -.19, z: .128, d: 1, sy: .8 });
+}
 
 function hair(g, style, c, fem) {
-  if (style === 'calvo') return;
-  const cap = (o = {}) => g.lathe([[.205, .03], [.222, .12], [.17, .24], [.05, .29]], 8, c, { z: -.025, v: .08, ...o });
-  if (style === 'cresta') { for (let i = 0; i < 6; i++) { const a = -.7 + i * .42; g.box(.06, .17, .12, c, { y: Math.cos(a) * .17, z: -Math.sin(a) * .2 + .02, rx: -a, tz: .5 }); } return; }
-  cap();
-  g.box(.36, .09, .08, c, { y: .1, z: .16, rx: .25, b: .02 }).box(.17, .11, .06, shade(c, 1.15), { x: -.09, y: .07, z: .18, rz: .25 });
-  for (const s of [-1, 1]) g.box(.05, fem || style === 'largo' ? .24 : .13, .13, c, { x: s * .2, y: fem || style === 'largo' ? -.14 : -.02, z: .02 });
-  g.box(.36, .22, .09, c, { y: -.1, z: -.19, b: .03 });
-  if (style === 'largo') g.loft([[.2, -.42], [.23, -.2], [.21, .08]].map(([w, y]) => [[w, y, -.24], [w, y, -.08], [-w, y, -.08], [-w, y, -.24]]), c, { v: .08 });
-  if (style === 'coleta') g.ball(.075, 0xb8322c, { y: .12, z: -.25 }).lathe([[.02, -.45], [.075, -.28], [.09, -.1], [.05, .02]], 6, c, { y: .1, z: -.29, rx: .22 });
-  if (style === 'mono') g.ball(.125, c, { y: .27, z: -.12, d: 1, j: .02 });
+  if (style === 'calvo') { if (fem) g.limb([[.05, .176, .188, 0, -.006], [.15, .166, .18, 0, -.01], [.225, .1, .115, 0, -.012], [.25, .02, .02, 0, -.012]], 12, shade(c, .8), { skip: (r, i) => r === 0 && i > 0 && i < 5 }); return; }
+  const lock = (P, k = 1) => g.tube(P, 6, shade(c, k)), R = [1, .84, 1.16, .92, 1.08];
+  if (style === 'cresta') { g.limb([[.0, .172, .18, 0, -.01], [.14, .172, .182, 0, -.01], [.225, .1, .12, 0, -.012]], 12, shade(c, .5), { skip: (r, i) => i > 0 && i < 5, open: true }); for (let i = 0; i < 9; i++) { const a = -.75 + i * .33, y = Math.cos(a), z = -Math.sin(a); lock([[0, y * .19, z * .2, .035], [0, y * .29, z * .28, .04, .03], [0, y * .38, z * .34 - .03, .004]], R[i % 5]); } return; }
+  g.limb([[-.06, .176, .165, 0, -.045], [.04, .194, .19, 0, -.032], [.13, .192, .2, 0, -.018], [.21, .135, .155, 0, -.015], [.262, .03, .04, 0, -.02]], 14, shade(c, .9), { skip: (r, i) => r < 2 && i > 1 && i < 5 });
+  // flequillo y mechones laterales
+  const long = style === 'largo', up = style === 'coleta' || style === 'mono';
+  if (fem) { for (let i = 0; i < 5; i++) { const x = .05 - i * .045; lock([[.055, .225, .09, .03], [x * .9, .19, .178, .032, .02], [x * 1.6 - .02, .115, .195 - Math.abs(i - 1.5) * .014, .022, .012], [x * 2 - .02, .07, .182 - Math.abs(i - 1.5) * .022, .004]], R[i]); } for (const s of [-1, 1]) lock([[s * .1, .2, .11, .03], [s * .178, .08, .115, .03, .02], [s * .186, -.06, .1, .024, .016], [s * .165, long ? -.24 : -.17, .115, .004]], s > 0 ? 1.1 : .92); }
+  else for (let i = 0; i < 6; i++) { const x = -.125 + i * .046, b = 1 - (x / .16) ** 2; lock([[.07, .215, .02, .03], [x * .55 + .035, .222 + b * .022, .1, .034, .024], [x * .95 + .012, .175 + b * .025, .172 - x * x * 1.5, .03, .018], [x * 1.12 - .015, .118 + b * .012, .192 - x * x * 3, .018, .012], [x * 1.15 - .035, .085, .184 - x * x * 3.2, .003]], R[i % 5]); }
+  for (let i = 0; i < 9; i++) { // nuca
+    const a = PI + .15 + i / 8 * (PI - .3), x = Math.cos(a), z = Math.sin(a), L = long ? (fem ? -.56 : -.36) : up ? -.12 : fem ? -.22 : -.15;
+    if (long) lock([[x * .16, .16, z * .16 - .02, .04, .03], [x * .205, 0, z * .2 - .02, .045, .03], [x * .22, L * .5, z * .22 - .03, .045, .026], [x * .2 + Math.sin(i * 2) * .02, L, z * .23 - .03, .006]], R[i % 5]); else lock([[x * .16, .14, z * .16 - .02, .04, .03], [x * .2, 0, z * .2 - .02, .042, .028], [x * (up ? .14 : .185), L, z * (up ? .19 : .2) - .02, up ? .02 : .006]], R[i % 5]);
+  }
+  if (style === 'coleta') { g.limb([[-.03, .05], [0, .058], [.03, .05]], 8, 0xb8322c, { y: .13, z: -.215, rx: 1.1 }); for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .03; lock([[x * .5, .14, -.22, .035], [x * 1.4, .12, -.33, .04], [x * 1.8, -.06, -.37, .038], [x * 1.4 + .02, fem ? -.42 : -.24, -.33 + (i % 2) * .03, .004]], R[i]); } }
+  if (style === 'mono') { g.ball(.1, c, { y: .245, z: -.14, d: 1 }); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; lock([[Math.cos(a) * .1, .245 + Math.sin(a) * .1, -.13, .03], [Math.cos(a + .9) * .085, .245 + Math.sin(a + .9) * .085, -.21, .032], [Math.cos(a + 1.9) * .03, .245 + Math.sin(a + 1.9) * .03, -.245, .016]], R[i]); } g.tube([[-.13, .3, -.17, .008], [.13, .2, -.13, .01]], 5, 0xd0a045).ball(.018, 0xb8322c, { x: -.135, y: .302, z: -.17 }); }
+}
+/** Pelo que asoma bajo capuchas y yelmos. */
+function underHair(g, style, c, fem) {
+  if (style === 'calvo' || style === 'cresta') return; const lock = (P, k = 1) => g.tube(P, 6, shade(c, k)); for (let i = 0; i < (fem ? 5 : 4); i++) { const x = (fem ? -.09 : -.075) + i * .048; lock([[x * .8, .13, .17, .03, .018], [x * 1.2 + .015, .09, .19 - x * x * 3, .025, .014], [x * 1.45 + .03, .045, .186 - x * x * 4, .004]], .88 + (i % 3) * .12); }
+  if (fem) { // trenza al frente
+    for (const s of style === 'largo' ? [-1, 1] : [1]) { for (let i = 0; i < 7; i++) g.ball(.04 - i * .0028, shade(c, i % 2 ? .88 : 1.1), { x: s * (.15 + Math.sin(i * .5) * .025), y: -.12 - i * .058, z: .13 + Math.sin(i * .55) * .055, d: 1, sy: 1.05, rz: i % 2 ? .5 : -.5 }); g.limb([[-.02, .022], [.02, .022]], 7, 0xb8322c, { x: s * .16, y: -.53, z: .13 }).tube([[s * .16, -.54, .13, .024], [s * .165, -.59, .135, .026], [s * .16, -.65, .13, .003]], 6, c); }
+    for (const s of [-1, 1]) lock([[s * .13, .1, .14, .025], [s * .16, -.02, .13, .024, .016], [s * .145, -.15, .125, .004]]);
+  } else if (style === 'largo') for (const s of [-1, 1]) lock([[s * .16, .02, .1, .03], [s * .175, -.16, .11, .032, .022], [s * .15, -.34, .13, .004]]);
 }
 function beard(g, k, c) {
-  if (k === 'corta') g.box(.27, .11, .1, c, { y: -.21, z: .1, b: .03 }).box(.17, .035, .04, c, { y: -.092, z: .18 });
-  if (k === 'larga') g.slab([[-.17, .06], [.17, .06], [.19, -.14], [.09, -.42], [-.09, -.42], [-.19, -.14]], .16, c, { y: -.13, z: .15, rx: -.05, j: .03 }).box(.26, .07, .09, shade(c, 1.15), { y: -.115, z: .2, b: .02 }).cyl(.05, .05, .05, 6, 0xd0a045, { y: -.44, z: .19 });
+  const lock = (P, f) => g.tube(P, 6, shade(c, f)); if (k === 'no' || !k) return; const L = k === 'larga';
+  g.limb([[-.262, .05, .035, 0, .1], [-.21, .118, .108, 0, .06], [-.14, .16, .16, 0, .026], [-.06, .174, .176, 0, .006]], 14, shade(c, .82), { skip: (r, i) => i > 6 || r === 2, open: true });
+  for (const s of [-1, 1]) lock([[0, -.083, .178, .012], [s * .035, -.09, .172, .017, .013], [s * .078, -.115, .14, .013], [s * .09, -.15, .125, .003]], 1.12);
+  const n = L ? 9 : 7; for (let i = 0; i < n; i++) { const q = i / (n - 1) * 2 - 1, d = L ? .34 * (1 - q * q * .55) : .06 * (1 - q * q * .4); lock([[q * .135, -.15 - (1 - q * q) * .03, .145 - q * q * .06, .034, .026], [q * .13, -.2 - d * .4, .165 - q * q * .05, .038, .028], [q * .07, -.22 - d, .15 - q * q * .02, .005]], .86 + (i * 3 % 4) * .1); }
+  if (L) for (const s of [-1, 1]) { g.limb([[-.03, .026], [-.015, .032], [.015, .032], [.03, .026]], 8, 0xd0a045, { x: s * .055, y: -.4, z: .165 }); lock([[s * .06, -.2, .17, .03], [s * .056, -.4, .165, .024], [s * .05, -.52, .16, .004]], 1.1); }
 }
-function capeMesh(parent, mat, c, len = .95, w = .27) {
-  const n = node(parent, 0, .5, -.17);
+function capeMesh(parent, mat, c, len = 1, w = .27) {
+  const n = node(parent, 0, .5, -.06);
   put(n, mat, g => {
-    const ring = (W, y, z, k) => [[W, y, z], [W * .35, y, z + .06], [-W * .35, y, z + .06], [-W, y, z], [-W * .35, y, z - .05 - k], [W * .35, y, z - .05 - k]].reverse();
-    g.loft([ring(w * 1.5, -len, -.13, .09), ring(w * 1.25, -len * .5, -.06, .04), ring(w, 0, 0, 0)].map(r => r.reverse()), c, { j: .035, v: .1 });
+    const a = .22, b = PI - .22; // arco de espalda a espalda
+    g.cloth([[-len, w * 1.5, .26, -.02], [-len + .05, w * 1.47, .25, -.02], [-len * .62, w * 1.3, .2, -.015], [-len * .28, w * 1.14, .15, -.01], [0, w * .9, .1, 0]], -b, -a, 15, c, { fold: .022, hem: .03, lining: shade(c, .55) });
+    g.cloth([[-len - .004, w * 1.51, .264, -.02], [-len + .055, w * 1.48, .256, -.02]], -b, -a, 15, shade(c, 1.45), { fold: .022, hem: .03 }); g.tube([[-w * .92, .0, -.02, .04, .03], [-w * .5, .045, -.09, .045, .03], [0, .06, -.11, .045, .03], [w * .5, .045, -.09, .045, .03], [w * .92, 0, -.02, .04, .03]], 6, shade(c, 1.15));
+    for (const s of [-1, 1]) g.ball(.032, 0xd0a045, { x: s * w * .78, y: .01, z: .09, d: 1, sz: .6 }).tube([[s * w * .92, 0, -.02, .035, .02], [s * w * .84, .015, .06, .03, .016], [s * w * .72, .0, .1, .022, .01]], 5, c);
   });
   return n;
 }
 
 export const DEF_AVATAR = { name: 'Dunko', sex: 'h', cls: 'caballero', skin: 1, hair: 1, style: 'corto', beard: 'no', cloth: 0, helm: true };
 
-/** Héroe jugable a partir del avatar; setGear() cambia lo que lleva puesto. */
-export function makeHero(av, gear = {}) {
-  const C = CLASSES[av.cls] || CLASSES.caballero, fem = av.sex === 'm', mat = makeMat(), G = new THREE.Group();
-  const main = CLOTHS[av.cloth] ?? C.main, dw = av.cls === 'enano';
+/** Héroe jugable a partir del avatar; setGear() cambia lo que lleva puesto.
+ *  hold: { torch, hand } — con antorcha, la otra mano lleva 'arma' o 'escudo'. */
+export function makeHero(av, gear = {}, hold = {}) {
+  const C = CLASSES[av.cls] || CLASSES.caballero, fem = av.sex === 'm', mat = makeMat({ chr: true }), G = new THREE.Group();
+  const main = CLOTHS[av.cloth] ?? C.main, dw = av.cls === 'enano', cls = av.cls, hairC = HAIRS[av.hair];
   let rig;
   const out = { group: G, mat, av, gear: null };
-  out.setGear = gear => {
-    if (rig) G.remove(rig.group);
-    const arm = ITEMS[gear.armadura], cas = ITEMS[gear.casco];
+  out.setGear = (gear, hold = {}) => {
+    if (rig) { G.remove(rig.group); rig.group.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); }); }
+    const arm = ITEMS[gear.armadura], cas = ITEMS[gear.casco], steel = 0x8d99a6;
     const p = {
-      w: dw ? 1.28 : av.cls === 'caballero' ? 1.08 : 1, bulk: dw ? 1.3 : 1, skin: SKINS[av.skin], main, alt: C.alt, trim: C.trim, browc: HAIRS[av.hair],
-      chest: main, glove: av.cls === 'caballero' ? 0x8d99a6 : 0x4a2f20,
-      fur: av.cls === 'runico' ? 0xe9e4da : av.cls === 'enano' ? 0x4a3527 : 0, pad: av.cls === 'caballero' ? 0x8d99a6 : 0,
+      w: dw ? 1.26 : cls === 'caballero' ? 1.06 : 1, bulk: dw ? 1.28 : cls === 'caballero' ? 1.08 : 1, leg: dw ? .34 : fem ? .46 : .45, hs: dw ? .96 : undefined, neck: dw ? .74 : undefined, skin: SKINS[av.skin], main, alt: C.alt, trim: C.trim, browc: hairC, eyec: [0x4a3220, 0x3f6a4a, 0x3a5a86, 0x5a3a20][av.hair % 4],
+      chest: main, glove: cls === 'caballero' ? steel : cls === 'runico' ? undefined : 0x5a3a28, sleeve: { caballero: 0x59626e, enano: 0xb59a72, runico: main, montaraz: 0xc7b48e, sombra: shade(main, .75) }[cls],
+      pants: { caballero: 0x4a4f5a, enano: 0x4a3a30, runico: 0x3a3348, montaraz: 0x5a4a38, sombra: 0x24222e }[cls], boots: { caballero: 0x4a3a34, enano: 0x4a2f20, runico: 0x3a2a30, montaraz: 0x5a3b26, sombra: 0x2a2028 }[cls],
+      fur: cls === 'runico' ? 0xe9e4da : dw ? 0x5a4130 : 0, pad: cls === 'caballero' ? steel : 0, greave: cls === 'caballero' ? steel : 0, plate: cls === 'caballero' ? steel : 0, bracer: cls === 'caballero' ? steel : undefined, tasset: cls === 'caballero' ? shade(steel, .9) : 0,
+      mantle: cls === 'montaraz' ? shade(main, .8) : cls === 'sombra' ? shade(main, .7) : 0, scarf: cls === 'sombra' ? 0x9a2f33 : 0, pack: cls === 'montaraz' ? 0x3d4a68 : dw ? 0x6b4a30 : 0, long: cls === 'runico' ? .66 : undefined, slit: cls === 'runico', quilt: cls === 'enano', bodice: cls === 'runico' ? shade(main, 1.35) : cls === 'sombra' ? 0x3a2a30 : undefined,
     };
-    if (arm) { if (arm.k === 'cuero') { p.chest = arm.c; p.pad = arm.t > 2 ? arm.g : 0; } else { p.plate = arm.c; p.pad = arm.k === 'placas' ? arm.c : p.pad || arm.g; p.bracer = arm.c; p.trim = arm.g; } }
+    if (arm) { if (arm.k === 'cuero') { p.chest = arm.c; p.bodice = shade(arm.c, .8); p.quilt = 1; p.plate = 0; p.pad = arm.t > 2 ? arm.g : p.pad; } else { p.plate = arm.c; p.pad = arm.k === 'placas' ? arm.c : p.pad || arm.g; p.bracer = arm.c; p.trim = arm.g; if (arm.k === 'placas') { p.greave = p.tasset = arm.c; } } }
     rig = humanoid(p, mat, fem); G.add(rig.group);
-    if (dw) rig.group.scale.set(1.02, .8, 1.02);
-    const clsHead = { caballero: 'yelmo', enano: 'gorro', runico: 'mitra', montaraz: 'capucha', sombra: 'capucha' }[av.cls];
+    rig.group.scale.setScalar(dw ? (fem ? .84 : .88) : fem ? .955 : 1);
+    const clsHead = { caballero: 'yelmo', enano: 'gorro', runico: av.mask ? 'mitrac' : 'mitra', montaraz: 'capucha', sombra: 'capucha' }[cls];
     const hk = av.helm === false ? null : cas ? cas.k : clsHead;
     put(rig.head, mat, g => {
-      if (!hk || hk === 'corona') hair(g, av.style, HAIRS[av.hair], fem);
-      else if (hk === 'capucha' || hk === 'cuernos' || hk === 'gorro') { if (av.style !== 'calvo') { g.box(.34, .08, .06, HAIRS[av.hair], { y: .07, z: .165 }); if (av.style === 'largo' || fem) for (const s of [-1, 1]) g.box(.06, .34, .09, HAIRS[av.hair], { x: s * .18, y: -.3, z: .13 }); } }
-      if (!fem && hk !== 'yelmo' && hk !== 'mitra') beard(g, av.beard, HAIRS[av.hair]);
-      if (hk) headgear(g, hk, cas ? cas.c : { caballero: 0x8d99a6, enano: 0x5d6673, runico: 0xe4dfd0, montaraz: shade(main, .9), sombra: shade(main, .9) }[av.cls], cas ? cas.g : C.trim, cas?.e);
+      if (!hk || hk === 'corona') hair(g, av.style, hairC, fem); else if (hk !== 'mitrac') underHair(g, av.style, hairC, fem);
+      if (!fem && hk !== 'mitrac') beard(g, av.beard, hairC); if (fem && av.helm === false) for (const s of [-1, 1]) g.ball(.015, 0xd0a045, { x: s * .172, y: -.065, z: .0, d: 1 });
+      if (hk) headgear(g, hk, cas ? cas.c : { caballero: 0x9aa5b1, enano: 0x5d6673, runico: 0xe4dfd0, montaraz: shade(main, .85), sombra: shade(main, .8) }[cls], cas ? cas.g ?? C.trim : C.trim, cas?.e);
     });
-    rig.cape = capeMesh(rig.torso, mat, shade(CLOTHS[av.cloth] ? main : { caballero: 0x8f2b2b, enano: 0x6b3a2a, runico: 0x2c3358, montaraz: 0x35592f, sombra: 0x26283c }[av.cls], .95), dw ? .85 : .98, dw ? .32 : .27);
-    out.rig = rig; out.gear = { ...gear }; out.bow = false;
-    // armas
-    const mk = (id, par) => { const m = new THREE.Mesh(itemMeshGeo(id), mat); m.castShadow = true; par.add(m); return m; };
-    if (gear.arma) rig.weapon = mk(gear.arma, rig.handR);
-    if (gear.escudo) { rig.shield = mk(gear.escudo, rig.aLe); rig.shield.position.set(.12, -.2, 0); rig.shield.rotation.y = PI / 2; }
-    if (gear.arco) { rig.bowBack = mk(gear.arco, rig.torso); rig.bowBack.position.set(0, .2, -.27); rig.bowBack.rotation.set(0, 0, .7); rig.bowHand = mk(gear.arco, rig.handL); rig.bowHand.quaternion.copy(BOWQ); rig.bowHand.visible = false; }
+    if (!p.pack) rig.cape = capeMesh(rig.torso, mat, shade(CLOTHS[av.cloth] ? main : { caballero: 0x8f2b2b, runico: 0x2c3358, sombra: 0x26283c }[cls], .95), cls === 'sombra' ? .82 : 1.02, fem ? .23 : .27);
+    out.rig = rig; out.gear = { ...gear }; out.bow = false; const back = p.pack ? -.34 : -.2;
+    // armas: en la mano, o a la espalda cuando la antorcha ocupa la izquierda
+    const mk = (id, par) => { const m = new THREE.Mesh(itemMeshGeo(id), mat); m.castShadow = true; m.userData.shared = 1; par.add(m); return m; }, T = !!hold.torch, W2 = ITEMS[gear.arma]?.h2, hand = T ? (hold.hand === 'escudo' && gear.escudo ? 'escudo' : W2 ? '' : 'arma') : '';
+    rig.hold = { torch: T, hand };
+    if (gear.arma) { rig.weapon = mk(gear.arma, !T || hand === 'arma' ? rig.handR : rig.torso); if (T && hand !== 'arma') { rig.weapon.userData.back = 1; rig.weapon.position.set(-.2, .56, back); rig.weapon.rotation.set(0, 0, PI - .5); } }
+    if (gear.escudo) { const on = !T || hand === 'escudo', s = T ? -1 : 1; rig.shield = mk(gear.escudo, on ? (T ? rig.aRe : rig.aLe) : rig.torso); if (on) { rig.shield.position.set(s * .1, -.17, 0); rig.shield.rotation.y = s * PI / 2; } else { rig.shield.userData.back = 1; rig.shield.position.set(0, .22, back - .05); rig.shield.rotation.y = PI; } rig.shield.scale.setScalar(.82); }
+    if (gear.arco) { rig.bowBack = mk(gear.arco, rig.torso); rig.bowBack.position.set(.03, .22, back - (rig.shield?.userData.back ? .14 : .07)); rig.bowBack.rotation.set(0, 0, .7); rig.bowHand = mk(gear.arco, rig.handL); rig.bowHand.quaternion.copy(BOWQ); rig.bowHand.visible = false; }
+    if (gear.arco) put(rig.torso, mat, g => g.at(-.13, .12, back + .02, 0, g => { g.limb([[-.02, .045], [0, .055], [.34, .062], [.36, .058]], 8, 0x5a3626).limb([[.3, .066], [.33, .067]], 8, C.trim); for (let i = 0; i < 5; i++) g.at(Math.cos(i * 1.3) * .03, .32, Math.sin(i * 1.3) * .03, i, g => g.box(.012, .16, .012, 0xb08a5a).box(.045, .08, .006, 0xe9e0c8, { y: .08 }).box(.006, .08, .045, 0xb8322c, { y: .08 })); }, 1, 0, .45));
+    if (T) { rig.torch = mk('antorcha', rig.handL); rig.flame = new THREE.Mesh(flameGeo(), mat); rig.flame.userData.shared = 1; rig.flame.position.y = .46; rig.handL.add(rig.flame); rig.thalo = halo(0xffa048, 1.5, .75); rig.thalo.position.y = .62; rig.handL.add(rig.thalo); }
     return out;
   };
-  out.setGear(gear);
+  out.setGear(gear, hold);
   return out;
 }
+let _flame; function flameGeo() { if (_flame) return _flame; const g = new Geo(mulberry(3), .5); g.limb([[0, .04], [.08, .09], [.2, .07, .07, .01], [.34, .005, .005, .02]], 8, 0xff7a1e, { e: 2.4, j: .012 }).limb([[.02, .025], [.08, .05], [.16, .035], [.24, .003]], 7, 0xffd87a, { e: 4 }).limb([[.08, .035, .035, .06], [.16, .025, .025, .075], [.24, .002, .002, .07]], 6, 0xff8a2a, { e: 2.4 }); return _flame = g.build(); }
 
 /* ---------------- criaturas ---------------- */
-export function makeEnemy(kind) {
-  const mat = makeMat(), wrap = (rig, s = 1) => { rig.group.scale.setScalar(s); return { group: rig.group, rig, mat }; };
-  const wield = (rig, id, off) => { const m = new THREE.Mesh(itemMeshGeo(id), mat); m.castShadow = true; (off ? rig.aLe : rig.handR).add(m); if (off) { m.position.set(.12, -.2, 0); m.rotation.y = PI / 2; } return m; };
+export function makeEnemy(k) { kind = k + '#'; part = 0; try { return enemyRig(k); } finally { kind = null; } }
+function enemyRig(kind) {
+  const mat = makeMat({ chr: true }), wrap = (rig, s = 1) => { rig.group.scale.setScalar(s); return { group: rig.group, rig, mat }; };
+  const wield = (rig, id, off) => { const m = new THREE.Mesh(itemMeshGeo(id), mat); m.castShadow = true; (off ? rig.aLe : rig.handR).add(m); if (off) { m.position.set(.1, -.17, 0); m.rotation.y = PI / 2; } return m; };
   const bone = 0xd9cfb6;
   switch (kind) {
     case 'esqueleto': case 'arquero': case 'reyoseo': {
@@ -251,24 +346,24 @@ export function makeEnemy(kind) {
       return wrap(r, king ? 1.9 : 1);
     }
     case 'trasgo': {
-      const r = humanoid({ skin: 0x7c9a3e, main: 0x6b4a30, alt: 0x8a5a35, trim: 0x9aa4ad, w: .95, ears: 1, angry: 1, eyec: 0xb02a1a, tusk: 1, glove: 0x7c9a3e }, mat);
-      r.head.scale.setScalar(1.25); wield(r, 'porra'); return wrap(r, .85);
+      const r = humanoid({ skin: 0x7c9a3e, main: 0x6b4a30, alt: 0x8a5a35, trim: 0x9aa4ad, w: .92, bulk: .9, leg: .33, ears: 1, angry: 1, eyec: 0xb02a1a, tusk: 1, nose: 1.9, glove: 0x7c9a3e, sleeve: 0x7c9a3e, pants: 0x4a3a2a, shirt: 0, scarf: 0x7a3a2a, hem: 0x3a2a20, slit: 1 }, mat);
+      r.head.scale.setScalar(1.08); r.hunch = .3; wield(r, 'porra'); return wrap(r, .85);
     }
     case 'gorrak': {
-      const r = humanoid({ skin: 0x9c7a52, main: 0x5a3b2a, alt: 0x7a4a2a, trim: 0x8d99a6, w: 1.55, bulk: 1.6, angry: 1, tusk: 1, eyec: 0xc03a1a, pad: 0x6d6258, glove: 0x9c7a52, sleeve: 0x9c7a52, neck: .68, fur: 0x4a3527 }, mat);
+      const r = humanoid({ skin: 0x9c7a52, main: 0x5a3b2a, alt: 0x7a4a2a, trim: 0x8d99a6, w: 1.55, bulk: 1.6, angry: 1, tusk: 1, eyec: 0xc03a1a, pad: 0x6d6258, glove: 0x9c7a52, sleeve: 0x9c7a52, neck: .7, hs: .95, nose: 1.8, fur: 0x4a3527, quilt: 1, greave: 0x6d6258 }, mat); r.hunch = .16;
       put(r.head, mat, g => { headgear(g, 'cuernos', 0x5d6673, 0xe2d9c0); beard(g, 'larga', 0x3a2418); });
       const w = wield(r, 'mazo'); w.scale.setScalar(1.5); return wrap(r, 1.75);
     }
     case 'guardia': {
-      const r = humanoid({ skin: 0x231d38, main: 0x3a335c, alt: 0x4c3f8a, trim: 0x9d86ea, w: 1.12, bulk: 1.12, plate: 0x4d4674, pad: 0x4d4674, glove: 0x3a335c, nohead: 1, bracer: 0x4d4674 }, mat);
-      put(r.head, mat, g => { headgear(g, 'yelmo', 0x57507f, 0x9d86ea); for (const s of [-1, 1]) g.box(.08, .035, .04, 0xc9b0ff, { x: s * .08, y: .01, z: .255, e: 2 }); });
+      const r = humanoid({ skin: 0x231d38, main: 0x3a335c, alt: 0x4c3f8a, trim: 0x9d86ea, w: 1.12, bulk: 1.12, plate: 0x4d4674, pad: 0x4d4674, glove: 0x3a335c, nohead: 1, hidden: 1, shirt: 0, bracer: 0x4d4674, greave: 0x4d4674, tasset: 0x4d4674 }, mat);
+      put(r.head, mat, g => { headgear(g, 'yelmoc', 0x57507f, 0x9d86ea); for (const s of [-1, 1]) g.box(.08, .035, .04, 0xc9b0ff, { x: s * .08, y: .012, z: .27, e: 2 }); });
       wield(r, 'alabarda'); return wrap(r, 1.12);
     }
     case 'acolito': case 'eco': {
-      const E = kind === 'eco', r = humanoid({ skin: 0x1a1526, main: E ? 0x2e2650 : 0x4a3a6a, alt: E ? 0xe4dfd0 : 0x2f2745, trim: 0xb79cff, w: 1.05, nohead: 1, fur: E ? 0xcfc6e8 : 0 }, mat);
-      put(r.head, mat, g => { headgear(g, E ? 'mitra' : 'capucha', E ? 0xd8d2ea : 0x4a3a6a, 0xb79cff); g.ball(.19, 0x120e1c, { z: -.01 }); if (!E) for (const s of [-1, 1]) g.box(.05, .05, .03, 0xc9b0ff, { x: s * .07, z: .19, e: 2 }); });
+      const E = kind === 'eco', r = humanoid({ skin: 0x1a1526, main: E ? 0x2e2650 : 0x4a3a6a, alt: E ? 0xe4dfd0 : 0x2f2745, trim: 0xb79cff, w: 1.05, nohead: 1, hidden: 1, shirt: 0, skirt: 0, pouch: 0, mantle: E ? 0 : 0x3a2d55, fur: E ? 0xcfc6e8 : 0 }, mat);
+      put(r.head, mat, g => { headgear(g, E ? 'mitrac' : 'capucha', E ? 0xd8d2ea : 0x4a3a6a, 0xb79cff); g.ball(.19, 0x120e1c, { z: -.01 }); if (!E) for (const s of [-1, 1]) g.box(.05, .05, .03, 0xc9b0ff, { x: s * .07, z: .19, e: 2 }); });
       r.hips.visible = false; r.float = 1;
-      put(r.body, mat, g => g.lathe([[.05, -.75], [.2, -.55], [.27, -.3], [.22, .05]], 7, E ? 0x2e2650 : 0x4a3a6a, { j: .05 }));
+      put(r.body, mat, g => g.cloth([[-.82, .1, .1, -.06], [-.6, .22, .2, -.03], [-.3, .26, .22], [.06, .2, .15]], -PI, PI, 19, E ? 0x2e2650 : 0x4a3a6a, { fold: .03, hem: .07, lining: 0x120e1c }));
       const st = wield(r, 'baston'); if (!E) st.scale.setScalar(.85); r.cape = capeMesh(r.torso, mat, E ? 0x241d42 : 0x3a2d55, 1.05); r.caster = 1;
       if (E) { r.orbit = node(r.body); for (let i = 0; i < 6; i++) { const n = node(r.orbit); n.rotation.y = i * PI / 3; put(n, mat, g => g.rock(.13, 0x5a4f86, { z: 1.0, y: .3 + (i % 3) * .2, sy: 1.7 }), i + 2); } }
       return wrap(r, E ? 1.6 : 1);
@@ -327,10 +422,12 @@ export function pose(m, s, dt) {
   set(r.lL, -sw * A, 0, .04, 24); set(r.lR, sw * A, 0, -.04, 24);
   set(r.lLk, clamp(Math.cos(ph) * 1.2, 0, 1.2) * run + .05, 0, 0, 24); set(r.lRk, clamp(-Math.cos(ph) * 1.2, 0, 1.2) * run + .05, 0, 0, 24);
   // brazos en reposo
-  let aR = [-.25 + sw * .7 * run - .1, 0, -.18 - br * .02], eR = -.55 - run * .35, aL = [-.1 - sw * .7 * run, 0, .18 + br * .02], eL = -.4 - run * .4, ty = sw * .12 * run, tx = br * .02, hx = 0, wr = 0, kk = K;
+  let aR = [-.25 + sw * .7 * run - .1, 0, -.26 - br * .02], eR = -.55 - run * .35, aL = [-.1 - sw * .7 * run, 0, .18 + br * .02], eL = -.4 - run * .4, ty = sw * .12 * run, tx = br * .02, hx = 0, wr = r.caster ? 0 : .5, kk = K;
+  const H = r.hold; if (H?.torch) { aL = [-1.12 + br * .02 - Math.abs(sw) * .06 * run, .1, .3]; eL = -.8; if (H.hand === 'escudo') { aR = [-.45 + sw * .3 * run, 0, -.2]; eR = -.95; } }
   if (r.archer) { eL = -.3; }
   if (r.caster) { aR = [-.7, 0, -.35]; eR = -.6; }
-  if (s.block) { aL = [-1.15, -.55, .1]; eL = -1.05; ty = -.3; lean += .12; by -= .07; }
+  if (s.block && H?.torch) { aR = [-1.15, .55, -.1]; eR = -1.05; ty = .3; lean += .12; by -= .07; }
+  else if (s.block) { aL = [-1.15, -.55, .1]; eL = -1.05; ty = -.3; lean += .12; by -= .07; }
   if (s.aim > 0) {
     aL = [-PI / 2, 0, .12]; eL = 0; aR = [-1.45, -.5, -.35 - .25 * s.aim]; eR = -1.9 * s.aim; ty = -.35; aL[1] = .35; hx = 0; kk = 22;
   }
@@ -343,18 +440,23 @@ export function pose(m, s, dt) {
       if (c === 0) { ty = lerp(lerp(0, -.95, w), .95, h) * (1 - z); aR = [-1.45, lerp(lerp(0, -.6, w), .7, h), -.3]; eR = lerp(-1.1, -.12, h); wr = lerp(0, 1.3, h); }
       if (c === 1) { ty = lerp(lerp(.3, .95, w), -.9, h) * (1 - z); aR = [-1.4, lerp(lerp(.3, .9, w), -.7, h), -.1]; eR = lerp(-1.3, -.1, h); wr = 1.25; }
       if (c === 2) { aR = [lerp(lerp(-1, -3.0, w), -.75, h), 0, -.12]; eR = lerp(-.9, -.1, h); wr = lerp(0, 1.2, h); lean += lerp(lerp(0, -.25, w), .5, h) * (1 - z); by -= .13 * h * (1 - z); }
-      aL = [.45, 0, .5];
+      if (!H?.torch) aL = [.45, 0, .5];
     }
   }
   if (s.cast) { aR = [-2.9, 0, -.4]; aL = [-2.9, 0, .4]; eR = eL = -.15; by += .05; }
   set(r.aR, ...aR, kk); set(r.aRe, eR, 0, 0, kk); set(r.aL, ...aL, kk); set(r.aLe, eL, 0, 0, kk);
   r.handR.rotation.x = damp(r.handR.rotation.x, PI / 2 + wr, 30, dt);
   set(r.torso, tx, ty, 0, kk); set(r.head, hx - lean * .6, -ty * .8, 0, 14);
-  if (r.cape) r.cape.rotation.x = damp(r.cape.rotation.x, .06 + run * .75 + Math.sin(t * 7) * .05 * run + lean * .3, 7, dt);
+  if (H?.torch) { // la antorcha se mantiene derecha haga lo que haga el brazo
+    r.handL.rotation.set(-(r.aL.rotation.x + r.aLe.rotation.x + r.torso.rotation.x) - .12, 0, -r.aL.rotation.z * .7);
+    const f = Math.sin(t * 14) * .1 + Math.sin(t * 23) * .06; r.flame.scale.set(1 - f * .5, 1 + f * 1.4, 1 - f * .5); r.flame.rotation.set(-run * .5 + f * .2, t * 2.5, f * .4); r.thalo.material.opacity = .62 + f * .5;
+  }
+  if (r.skirt) { const a = r.lL.rotation.x, b = r.lR.rotation.x; r.skirt[0].rotation.x = Math.min(a, b, 0) * .82; r.skirt[1].rotation.x = Math.max(a, b, 0) * .82; }
+  if (r.cape) r.cape.rotation.x = damp(r.cape.rotation.x, .04 + run * .5 + Math.sin(t * 7) * .05 * run + lean * .3, 7, dt);
   if (s.hurt > 0) lean -= .35 * s.hurt;
-  b.position.y = by + (s.air || 0) / (m.group.scale.y || 1);
+  b.position.y = by + (s.air || 0) / (m.group.scale.y || 1); if (r.hunch) { lean += r.hunch; r.head.rotation.x -= 0; }
   if (s.roll >= 0) { b.rotation.x = s.roll * PI * 2; b.position.y = lerp(by, .48, Math.sin(s.roll * PI)); set(r.lL, -1.7, 0, 0, 30); set(r.lR, -1.7, 0, 0, 30); set(r.lLk, 1.9, 0, 0, 30); set(r.lRk, 1.9, 0, 0, 30); }
   else b.rotation.x = b.rotation.x > 1 ? 0 : damp(b.rotation.x, lean, 14, dt);
   if (s.dead > 0) { b.rotation.x = -PI / 2 * smooth(s.dead); b.position.y = lerp(by, .22, smooth(s.dead)); }
-  if (r.bowHand && r.bowBack) { const on = s.aim > 0; r.bowHand.visible = on; r.bowBack.visible = !on; if (r.shield) r.shield.visible = !on; if (r.weapon) r.weapon.visible = !on; }
+  if (r.bowHand && r.bowBack) { const on = s.aim > 0; r.bowHand.visible = on; r.bowBack.visible = !on; if (r.shield) r.shield.visible = !on || !!r.shield.userData.back; if (r.weapon) r.weapon.visible = !on || !!r.weapon.userData.back; }
 }

@@ -3,7 +3,7 @@ export const CLASSES = {
   caballero: { n: 'Caballero', hero: 'Sir Aldric', d: 'Más vida. Bastión: te vuelves invulnerable 3 s y te curas.', hp: 25, atk: 0, def: 4, spd: 0, crit: 0, sk: 'Bastión', main: 0x596272, alt: 0x8d99a6, trim: 0xc9a54a },
   enano: { n: 'Enano', hero: 'Brom', d: 'Más defensa. Terremoto: golpea y aturde a todo lo que te rodea.', hp: 15, atk: 1, def: 7, spd: -.25, crit: 0, sk: 'Terremoto', main: 0x7a4a2a, alt: 0x4b5a66, trim: 0xd0a045 },
   runico: { n: 'Rúnico', hero: 'Velmar', d: 'Pociones más fuertes. Runas: cinco proyectiles que persiguen.', hp: 0, atk: 1, def: 0, spd: 0, crit: .04, sk: 'Runas', main: 0x2c3358, alt: 0xe4dfd0, trim: 0xd0a045 },
-  montaraz: { n: 'Montaraz', hero: 'Lyra', d: 'Más daño con flechas. Lluvia: abanico de siete flechas.', hp: 5, atk: 0, def: 1, spd: .25, crit: .05, sk: 'Lluvia', main: 0x3f6b3a, alt: 0x6b4526, trim: 0xb58a4a },
+  montaraz: { n: 'Montaraz', hero: 'Lyra', d: 'Más daño con flechas. Lluvia: abanico de siete flechas.', hp: 5, atk: 0, def: 1, spd: .25, crit: .05, sk: 'Lluvia', main: 0x35604a, alt: 0x6b4526, trim: 0xb58a4a },
   sombra: { n: 'Sombra', hero: 'Nyx', d: 'Más velocidad y críticos. Paso oscuro: atraviesa enemigos.', hp: 0, atk: 1, def: 0, spd: .5, crit: .1, sk: 'Paso oscuro', main: 0x2d3350, alt: 0x3a2f45, trim: 0xb23a3a },
 };
 export const SKINS = [0xf3cfae, 0xe0a97e, 0xb97a50, 0x8a5535, 0x5c3824];
@@ -17,13 +17,14 @@ export const ITEMS = {
   oxidada: { slot: 'arma', k: 'espada', n: 'Espada oxidada', t: 0, atk: 9, spd: 1, c: 0x8c7a6a, g: 0x5a3b26 },
   soldado: { slot: 'arma', k: 'espada', n: 'Espada de soldado', t: 1, atk: 13, spd: 1, c: 0xb9c3cc, g: 0x7a4a2a },
   daga: { slot: 'arma', k: 'daga', n: 'Daga de ladrón', t: 1, atk: 9, spd: 1.45, crit: .12, c: 0xb9c3cc, g: 0x2f2a3a },
-  hacha: { slot: 'arma', k: 'hacha', n: 'Hacha de verdugo', t: 2, atk: 21, spd: .8, c: 0x9aa4ad, g: 0x6b4526 },
-  lanza: { slot: 'arma', k: 'lanza', n: 'Lanza de vigía', t: 2, atk: 15, spd: 1.05, reach: .9, c: 0xc3ccd4, g: 0x6b4526 },
+  hacha: { slot: 'arma', h2: 1, k: 'hacha', n: 'Hacha de verdugo', t: 2, atk: 21, spd: .8, c: 0x9aa4ad, g: 0x6b4526 },
+  lanza: { slot: 'arma', h2: 1, k: 'lanza', n: 'Lanza de vigía', t: 2, atk: 15, spd: 1.05, reach: .9, c: 0xc3ccd4, g: 0x6b4526 },
   carmesi: { slot: 'arma', k: 'espada', n: 'Hoja carmesí', t: 3, atk: 22, spd: 1.05, crit: .05, c: 0xd6483c, g: 0x3a2226, e: .35 },
   venenosa: { slot: 'arma', k: 'daga', n: 'Colmillo de limo', t: 3, atk: 16, spd: 1.55, crit: .18, c: 0x8fd64a, g: 0x2c3a22, e: .4 },
-  martillo: { slot: 'arma', k: 'martillo', n: 'Martillo de Brom', t: 3, atk: 30, spd: .72, c: 0x5d6673, g: 0x7a4a2a, tool: 'martillo' },
-  rey: { slot: 'arma', k: 'mandoble', n: 'Mandoble del Rey Óseo', t: 3, atk: 27, spd: .82, reach: .5, c: 0xe2d9c0, g: 0x8a2f2a },
-  eco: { slot: 'arma', k: 'mandoble', n: 'Filo del Eco', t: 4, atk: 38, spd: 1, reach: .5, crit: .12, c: 0xb79cff, g: 0x2a2440, e: .8 },
+  martillo: { slot: 'arma', h2: 1, k: 'martillo', n: 'Martillo de Brom', t: 3, atk: 30, spd: .72, c: 0x5d6673, g: 0x7a4a2a, tool: 'martillo' },
+  rey: { slot: 'arma', h2: 1, k: 'mandoble', n: 'Mandoble del Rey Óseo', t: 3, atk: 27, spd: .82, reach: .5, c: 0xe2d9c0, g: 0x8a2f2a },
+  alba: { slot: 'arma', k: 'espada', n: 'Hoja del alba', t: 3, atk: 25, spd: 1.1, crit: .08, c: 0xffc85a, g: 0x7a2f22, e: .5 },
+  eco: { slot: 'arma', h2: 1, k: 'mandoble', n: 'Filo del Eco', t: 4, atk: 38, spd: 1, reach: .5, crit: .12, c: 0xb79cff, g: 0x2a2440, e: .8 },
 
   caza: { slot: 'arco', k: 'arco', n: 'Arco de caza', t: 1, atk: 13, spd: 1, c: 0x7a4a2a, g: 0xc9b48a },
   largo: { slot: 'arco', k: 'arco', n: 'Arco largo', t: 2, atk: 18, spd: .95, c: 0x9a6a35, g: 0xd0a045 },
@@ -58,6 +59,7 @@ export const RCOL = ['#a89f94', '#7fb069', '#5aa0dc', '#c07ae0', '#f0a23a'];
 export const LOOT = [['soldado', 'daga', 'hierro', 'cuero', 'capucha', 'colmillo'], ['hacha', 'lanza', 'largo', 'guardian', 'malla', 'yelmo', 'cuernos', 'brasa'], ['carmesi', 'venenosa', 'huesos', 'dragon', 'placas', 'corazon', 'luna']];
 
 export const TOOLS = {
+  antorcha: { n: 'Antorcha', d: 'Sácala y guárdala con G. Ocupa una mano: con la otra llevas un arma o el escudo (X para cambiar). Ni arcos ni armas a dos manos.' },
   arco: { n: 'Arco', d: 'Mantén el botón de arco para apuntar y suelta para disparar. Activa cristales.' },
   fuego: { n: 'Flechas de fuego', d: 'Queman telarañas y encienden braseros. Cambia de flecha con T.' },
   gancho: { n: 'Gancho', d: 'Interactúa cerca de un poste con anilla para cruzar el vacío.' },
@@ -101,6 +103,9 @@ export const ACH = [
   ['acertijo', 'Sol, mar y noche', 'Resuelve el acertijo de los tres cristales.'],
   ['reloj', 'Contra el reloj', 'Activa los dos cristales gemelos a tiempo.'],
   ['fuego', 'Manos calientes', 'Enciende los tres braseros del Abismo.'],
+  ['luz', 'Hágase la luz', 'Ilumina tu primera sala a oscuras.'],
+  ['nombres', 'Bien leído', 'Enciende los hachones de los Nombres sin despertar a la calavera.'],
+  ['yesca', 'Pies de lumbre', 'Cruza la Sima de Yesca sobre puentes de luz.'],
   ['regreso', 'Yo ya estuve aquí', 'Abre un camino bloqueado de una zona anterior.'],
   ['rey', 'Larga vida al rey', 'Derrota al Rey Óseo.'],
   ['limo', 'Limpieza profunda', 'Derrota a Morvo, el Gran Limo.'],

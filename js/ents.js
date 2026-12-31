@@ -42,9 +42,30 @@ export function entMesh(e, w) {
       G.position.y = y + (e.y - y); e.ty = G.position.y; const m = e.mt = makeMat(); e.move = M(G, m, g => { g.lathe([[0, -.7], [.34, -.1], [.34, .15], [0, .75]], 6, e.col, { v: .16, e: .25 }); }); M(G, mat(), g => { for (let i = 0; i < 3; i++) g.at(0, 0, 0, i * 2.09, g => g.box(.07, .5, .1, 0xd0a045, { z: .44, y: -.25, rx: .25 })); if (e.pole || e.y - y < 3.4) g.box(.16, e.y - y - .6, .16, 0x4a3b34, { y: -(e.y - y) }).box(.5, .15, .5, z.trim, { y: -(e.y - y) }); }); e.halo = halo(e.col, 2.4, .35); G.add(e.halo); e.r = .95; break;
     }
     case 'brasero': G.position.y = 0; e.ty = .95; M(G, mat(), g => { g.cyl(.42, .6, 9, 7, 0x5a4038, { y: -9.1, j: .1 }).box(1.3, .2, 1.3, 0x7a5a3e, { y: -.1 }).lathe([[.15, .1], [.12, .5], [.5, .85], [.55, 1]], 8, 0x4b4550); }); e.fire = M(G, mat(), g => g.lathe([[.12, 0], [.42, .25], [.24, .8], [0, 1.35]], 7, 0xff7a22, { e: 2.2, j: .06, y: .9 })); e.halo = halo(0xff8a3a, 6, .6); e.halo.position.y = 1.5; G.add(e.halo); e.fire.visible = e.halo.visible = false; e.r = 1.2; break;
+    case 'hachon': {
+      // hachón de pie (o sobre un pilar en el vacío) con su emblema tallado
+      const pil = e.pillar; if (pil) G.position.y = 0; e.ty = (pil ? 0 : y) + 1.75; const c = pil ? 0x5a4a52 : z.wall;
+      M(G, mat(), g => {
+        if (pil) g.cyl(.5, .7, 9, 7, c, { y: -9.1, j: .1 }); g.box(1, .22, 1, z.trim, { b: .05 }).box(.72, .2, .72, c, { y: .22, b: .04 }).lathe([[.17, .4], [.13, .7], [.13, 1.15], [.22, 1.3]], 8, c); for (let i = 0; i < 6; i++) g.at(0, 1.3, 0, i / 6 * PI * 2, g => g.box(.05, .5, .035, 0x3b3540, { z: .2, rx: .28 }));
+        g.lathe([[.2, 1.28], [.27, 1.36], [.22, 1.4]], 9, 0x4b4550).lathe([[.34, 1.62], [.37, 1.66], [.34, 1.7]], 9, 0x4b4550).rock(.17, 0x4a2f22, { y: 1.55 }).ball(.07, 0xff6a22, { y: 1.62, e: .9 });
+        if (e.sym) g.at(0, .82, .2, e.ry || 0, g => { g.lathe([[.27, 0], [.29, .03], [.27, .07]], 12, 0x3a3440, { rx: PI / 2 }); symbol(g, e.sym); });
+      });
+      e.fire = M(G, mat(), g => g.lathe([[.1, 0], [.27, .2], [.18, .6], [0, 1.05]], 8, 0xff7a22, { e: 2.2, j: .05, y: 1.5 }).lathe([[.05, 0], [.15, .16], [.09, .42], [0, .66]], 7, 0xffd070, { e: 3, y: 1.56 })); e.fire.castShadow = false; e.halo = halo(0xff9440, 5.5, .6); e.halo.position.y = 2; G.add(e.halo); e.fire.visible = e.halo.visible = false; e.r = .95; if (!pil) e.circ = w.circle(e.x, e.z, .5); break;
+    }
+    case 'puenteLuz': {
+      G.position.set(0, 0, 0); e.mt = makeMat(); e.tiles = M(G, e.mt, g => { for (const [x, zz] of e.cells) { g.box(1.86, .22, 1.86, 0xc98a4a, { x: x * 2 + 1, z: zz * 2 + 1, y: -.2, b: .05, bb: .05, e: .16 }); for (const s of [0, 1]) g.at(x * 2 + 1, .02, zz * 2 + 1, PI / 4 + s * PI / 2, g => g.box(.09, .02, 1.5, 0xffc060, { e: 1 })); g.box(.5, .03, .5, 0xffd890, { x: x * 2 + 1, z: zz * 2 + 1, y: .02, ry: PI / 4, e: 1.1 }); } }); G.visible = false; break;
+    }
     case 'poste': M(G, mat(), g => g.box(.55, .3, .55, z.trim, { b: .05 }).box(.24, 2.1, .24, 0x5a3a28, { y: .2, tx: .8, tz: .8 }).box(.42, .14, .42, 0xd0a045, { y: 2.2 })); { const r = new THREE.Mesh(share.ring ||= ringGeo(), mat()); r.position.y = 2.62; r.castShadow = true; G.add(r); e.ring = r; } break;
   }
   return G;
+}
+/** Emblemas de los hachones, en relieve sobre el medallón. */
+function symbol(g, k) {
+  const c = 0xe8d6a8, o = { z: .1, e: .12 };
+  if (k === 'luna') g.slab(Array.from({ length: 9 }, (_, i) => { const a = -2.1 + i * .525; return [Math.cos(a + PI) * .19, Math.sin(a + PI) * .19]; }).concat(Array.from({ length: 7 }, (_, i) => { const a = 1.75 - i * .583; return [Math.cos(a + PI) * .13 + .075, Math.sin(a + PI) * .14]; })), .05, c, o);
+  if (k === 'espada') g.slab([[-.028, -.06], [.028, -.06], [.028, .14], [0, .21], [-.028, .14]], .05, c, o).box(.17, .035, .05, c, { ...o, y: -.09 }).box(.035, .1, .05, c, { ...o, y: -.19 });
+  if (k === 'corona') g.slab([[-.17, -.12], [.17, -.12], [.19, .12], [.085, .01], [0, .16], [-.085, .01], [-.19, .12]], .05, c, o);
+  if (k === 'calavera') { g.lathe([[.1, -.06], [.16, .02], [.14, .12], [.05, .18]], 9, c, { ...o, sz: .35 }).box(.15, .1, .05, c, { ...o, y: -.16 }); for (const s of [-1, 1]) g.box(.065, .07, .04, 0x120d14, { x: s * .06, y: .0, z: .15 }); }
 }
 const shade = c => new THREE.Color(c).multiplyScalar(.75).getHex();
 function strip(g, x, y, a, b, w, c, z = 0) { const l = Math.hypot(a - x, b - y); g.box(w, l, .05, c, { x, y, z, rz: -Math.atan2(a - x, b - y), e: z ? 0 : .12 }); }

@@ -31,6 +31,7 @@ export class Game {
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = true; const hi = gfx.quality === 'alta';
     this.sun.shadow.mapSize.setScalar(hi ? 2048 : 1024); Object.assign(this.sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 60 }); this.sun.shadow.normalBias = .05; this.sun.shadow.bias = -.0006;
     this.lamp = new THREE.PointLight(0xffa552, 26, 13, 1.7); if (hi) { this.lamp.castShadow = true; this.lamp.shadow.mapSize.setScalar(512); this.lamp.shadow.bias = -.004; this.lamp.shadow.normalBias = .06; }
+    this.pool = Array.from({ length: this.vs ? 0 : { baja: 1, media: 2, alta: 3 }[gfx.quality] }, () => new THREE.PointLight(0xffa552, 0, 17, 1.5)); this.dk = 0; if (this.pool.length) S.add(...this.pool);
     this.flash = new THREE.PointLight(0xffffff, 0, 12); S.add(this.hemi, this.sun, this.sun.target, this.lamp, this.flash);
     this.initParticles(); this.flags = this.save ? this.save.flags : {};
     for (const e of this.w.ents) { S.add(entMesh(e, this.w)); this.initEnt(e); }
@@ -46,6 +47,15 @@ export class Game {
     const m = makeHero(av, gear), a = { id: this.nid++, k: 'hero', av, gear: { ...gear }, lvl, m, pos: V(x, this.w.ground(x, z), z), yaw: PI, r: .36, name: av.name, team: 'h', st: 100, skill: 0, alive: true, ...this.timers(), ...o };
     a.s = heroStats(av, a.gear, lvl); a.max = a.s.hp; a.hp = a.max; this.scene.add(m.group); this.actors.push(a); return a;
   }
+  /* ---- manos: la antorcha ocupa la izquierda; en la otra cabe un arma de una mano o el escudo ---- */
+  dress(a) { a.m.setGear(a.gear, { torch: a.torch, hand: a.hand }); }
+  handOf(a) { return !a.torch ? 'ambas' : a.hand === 'escudo' && a.gear.escudo ? 'escudo' : ITEMS[a.gear.arma]?.h2 ? '' : 'arma'; }
+  noHit(a) { const h = this.handOf(a); return h === 'escudo' ? 'La mano libre lleva el escudo. Cambia al arma' + this.key('X') : h ? '' : `${ITEMS[a.gear.arma].n}: pide las dos manos. Guarda la antorcha` + this.key('G'); }
+  key(k) { return inp.touch ? '' : ` (${k})`; }
+  setTorch(a, on, hand = a.hand) {
+    if (a.torch === on && a.hand === hand) return; const was = a.torch; a.torch = on; a.hand = hand; if (a.local) { this.save.torch = on; this.save.hand = hand; } if (on) { a.aim = 0; a.block = false; }
+    this.dress(a); if (this.close(a)) sfx(on && !was ? 'burn' : 'item'); if (on && !was) this.spark(a.pos.x, a.pos.y + 1.8, a.pos.z, 0xff9a3a, 14, 2, -.3); if (!a.local) return; this.refreshTools(); if (on && !was && !this.handOf(a)) this.ui.toast(this.noHit(a));
+  }
   timers() { return { ps: { t: rnd() * 9, spd: 0, atk: -1, combo: 0, block: false, aim: 0, roll: -1, hurt: 0, dead: 0, wind: false, air: 0 }, atkT: -1, atkD: .4, hitOk: false, combo: 0, comboT: 0, rollT: -1, inv: 0, stun: 0, cd: rnd(), wind: -1, kx: 0, kz: 0, spdNow: 0, flash: 0, dead: 0, aim: 0, block: false }; }
   enemy(sp) {
     const d = ENEMIES[sp.kind], m = makeEnemy(sp.kind), a = { id: this.nid++, k: d.boss ? 'boss' : 'foe', kind: sp.kind, d, m, pos: V(sp.x, this.w.ground(sp.x, sp.z), sp.z), home: { x: sp.x, z: sp.z }, yaw: rnd() * 6, r: d.r, team: 'e', alive: true, sp, ...this.timers() };
@@ -54,6 +64,9 @@ export class Game {
   setupRpg() {
     const s = this.save, h = this.w.ents.find(e => e.id === s.at) || this.w.ents.find(e => e.id === 'h0');
     const start = !s.time ? this.w.start : { x: h.x, z: h.z + 1.6 }; this.me = this.hero(s.av, s.gear, s.lvl, start.x, start.z, { local: true });
+    const old = n => this.w.rooms.some(r => r.name === n && s.seen.includes(r.id)), F = this.flags; if (!s.tools.includes('antorcha')) s.tools.unshift('antorcha'); this.me.hand = s.hand ||= 'arma'; if (s.torch) { this.me.torch = true; this.dress(this.me); }
+    // partidas anteriores a las salas a oscuras: lo que ya se había cruzado queda encendido
+    if ((s.v || 1) < 2) { s.v = 2; if (old('Cripta Carmesí') || F.boss_reyoseo) F.l1 = F.l2 = F.gL1 = 1; if (old('Laboratorio de Morvo') || F.boss_granlimo) F.l3 = F.l4 = F.l5 = F.gL2 = 1; }
     if (!this.w.fits(this.me.pos.x, this.me.pos.z, this.me.pos.y, .4)) this.near(this.me.pos, h);
     this.w.rooms.forEach(r => r.seen = s.seen.includes(r.id)); this.spawnFoes(); this.refreshTools(); this.applyFlags(true);
   }
@@ -66,7 +79,7 @@ export class Game {
   setupVs(o) {
     this.left = o.players.length; this.shadowR = 999; const base = { arma: 'oxidada', arco: 'caza', escudo: 'tabla' };
     o.players.forEach((p, i) => { const s = this.w.starts[i], a = this.hero(p.av, base, 1, s.x, s.z, { pid: p.id, bot: !!p.bot, local: p.id === o.me, team: 'p' + i, kills: 0, pots: 2, inv: ['oxidada', 'caza', 'tabla'], fire: false }); a.remote = !a.local && !(p.bot && this.host); a.yaw = Math.atan2(this.w.center.x - s.x, this.w.center.z - s.z); a.net = { x: s.x, z: s.z, yaw: a.yaw }; if (a.local) this.me = a; if (!a.local) this.tag(a); });
-    for (const sp of this.w.spawns) this.enemy(sp); this.save = { lvl: 1, xp: 0, inv: this.me.inv, gear: this.me.gear, tools: ['arco'], pots: 2, maxPots: 5, runes: 0, flags: {}, kills: 0, av: this.me.av };
+    for (const sp of this.w.spawns) this.enemy(sp); this.save = { lvl: 1, xp: 0, inv: this.me.inv, gear: this.me.gear, tools: ['antorcha', 'arco'], torch: false, hand: 'arma', pots: 2, maxPots: 5, runes: 0, flags: {}, kills: 0, av: this.me.av };
     const g = new THREE.CylinderGeometry(1, 1, 14, 64, 1, true); this.wall = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x9a5cff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); this.wall.position.set(this.w.center.x, 5, this.w.center.z); this.wall.visible = false; this.scene.add(this.wall); this.refreshTools();
     if (this.net) { this.net.on = (m, from) => this.onNet(m, from); this.net.onleave = id => this.onLeave(id); }
   }
@@ -93,11 +106,13 @@ export class Game {
     const f = this.camYaw + PI, mag = Math.hypot(inp.mx, inp.mz), wa = mag > .12 ? f + Math.atan2(-inp.mx, -inp.mz) : a.yaw; a.want = mag > .12 ? Math.min(1, mag) : 0; a.wantYaw = wa;
     // la cámara acompaña el giro al caminar de lado
     if (a.want && !a.aim && inp.touch && Math.abs(inp.mx) > .25) this.camYaw -= inp.mx * dt * .85;
-    a.block = !!inp.hold.block && !!a.gear.escudo; const wasAim = a.aim > 0;
-    if (inp.hold.bow && a.s.bow && a.rollT < 0 && a.atkT < 0 && a.stun <= 0) { if (!wasAim) sfx('draw'); a.aim = Math.min(1, a.aim + dt * 2.3 * a.s.bspd); a.aimYaw = f; this.lock = this.findAim(a, f); if (this.lock) a.aimYaw = Math.atan2(this.lock.x - a.pos.x, this.lock.z - a.pos.z); }
+    if (take('torch')) this.setTorch(a, !a.torch); if (take('hand')) { if (!a.torch) this.ui.toast('Sin antorcha usas las dos manos'); else if (!a.gear.escudo) this.ui.toast('No llevas escudo'); else this.setTorch(a, true, a.hand === 'escudo' ? 'arma' : 'escudo'); }
+    const hand = this.handOf(a); if (take('block') && a.gear.escudo && hand !== 'ambas' && hand !== 'escudo') this.ui.toast('Con la antorcha, arma o escudo. Cambia de mano' + this.key('X'));
+    a.block = !!inp.hold.block && !!a.gear.escudo && (hand === 'ambas' || hand === 'escudo'); if (a.torch && inp.hold.bow && inp.edge.bow && a.s.bow) this.ui.toast('El arco pide las dos manos. Guarda la antorcha' + this.key('G')); const wasAim = a.aim > 0;
+    if (inp.hold.bow && a.s.bow && !a.torch && a.rollT < 0 && a.atkT < 0 && a.stun <= 0) { if (!wasAim) sfx('draw'); a.aim = Math.min(1, a.aim + dt * 2.3 * a.s.bspd); a.aimYaw = f; this.lock = this.findAim(a, f); if (this.lock) a.aimYaw = Math.atan2(this.lock.x - a.pos.x, this.lock.z - a.pos.z); }
     else { if (wasAim) { if (a.aim > .35 && a.stun <= 0 && a.rollT < 0) this.shoot(a, a.aimYaw, this.lock); a.aim = 0; } this.lock = null; }
     if (inp.hold.bow && !a.s.bow && take('bow')) this.ui.toast('Todavía no tienes arco'); inp.edge.bow = false;
-    if (take('attack')) { a.aim = 0; if (!this.strikeWall(a)) this.attack(a); } else if (inp.hold.attack && a.atkT < 0 && a.comboT > 0) this.attack(a);
+    if (take('attack')) { a.aim = 0; const no = this.noHit(a); if (no) this.ui.toast(no); else if (!this.strikeWall(a)) this.attack(a); } else if (inp.hold.attack && !this.noHit(a) && a.atkT < 0 && a.comboT > 0) this.attack(a);
     if (take('roll')) this.roll(a); if (take('potion')) this.potion(a); if (take('skill')) this.skill(a);
     if (take('arrow')) { if (s.tools.includes('fuego')) { s.fire = !s.fire; sfx('ui'); this.refreshTools(); } else if (a.s.bow) this.ui.toast('Solo tienes flechas normales'); }
     if (take('cam')) { const h = store.opt.cam === 'hombro'; store.opt.cam = h ? 'tactica' : 'hombro'; this.camDist = h ? 13.5 : 7.4; this.camPitch = h ? .98 : .5; store.saveOpt(); this.ui.toast(h ? 'Cámara táctica' : 'Cámara cercana'); }
@@ -106,7 +121,7 @@ export class Game {
   findAim(a, yaw) {
     let best = null, bs = 1; const C = (x, y, z, w, ref) => { const d = Math.hypot(x - a.pos.x, z - a.pos.z); if (d > 27 || d < .5) return; const da = Math.abs(angDiff(yaw, Math.atan2(x - a.pos.x, z - a.pos.z))), k = da / w + d * .006; if (k < bs && this.w.los(a.pos.x, a.pos.y + 1.3, a.pos.z, x, y, z)) { bs = k; best = { x, y, z, ref }; } };
     for (const t of this.actors) if (t.alive && this.hostile(a, t) && !t.hidden) C(t.pos.x, t.pos.y + this.mid(t), t.pos.z, inp.touch ? .5 : .3, t);
-    for (const e of this.w.ents) if (!e.done && (e.k === 'cristal' && !e.lit || (this.save.fire && (e.k === 'telarana' || e.k === 'brasero')))) C(e.x, e.k === 'telarana' ? e.y0 + 1.6 : e.ty, e.z, inp.touch ? .42 : .26, e);
+    for (const e of this.w.ents) if (!e.done && (e.k === 'cristal' && !e.lit || (this.save.fire && (e.k === 'telarana' || e.k === 'brasero' || e.k === 'hachon')))) C(e.x, e.k === 'telarana' ? e.y0 + 1.6 : e.ty, e.z, inp.touch ? .42 : .26, e);
     return best;
   }
   mid(t) { return t.k === 'hero' ? 1.05 : t.kind === 'limo' ? .4 : t.kind === 'granlimo' ? 1 : t.kind === 'murcielago' ? 1.3 : t.kind === 'arana' ? .5 : t.k === 'boss' ? 1.7 : 1; }
@@ -130,6 +145,7 @@ export class Game {
   }
   skill(a) {
     if (a.skill > 0 || a.stun > 0 || a.rollT >= 0) { if (a.local && a.skill > 0) this.ui.toast(`${CLASSES[a.av.cls].sk}: ${Math.ceil(a.skill)} s`); return; }
+    if (a.torch && a.av.cls === 'montaraz') { this.ui.toast('La Lluvia pide las dos manos. Guarda la antorcha' + this.key('G')); return; }
     const p = a.pos, c = a.av.cls; a.skill = 14; a.castT = .4; a.nCast = (a.nCast || 0) + 1; const near = (r, f) => { for (const t of [...this.actors]) if (t.alive && this.hostile(a, t) && dist(p, t.pos) < r + t.r) f(t); };
     if (c === 'enano') { sfx('slam'); this.ring(p, 5, 0xffa040); this.shakeIt(.5); near(5, t => this.damage(t, a.s.atk * 1.6, a, { stun: 1.6, kb: 5 })); }
     if (c === 'caballero') { sfx('block'); a.inv = 3; a.guard = 3; a.hp = Math.min(a.max, a.hp + 35); this.ring(p, 2.2, 0xffe08a); near(3, t => this.damage(t, a.s.atk * .7, a, { kb: 7 })); }
@@ -170,7 +186,7 @@ export class Game {
       if (!m.u) m.d *= 32 / (32 + t.s.def); t.hp -= m.d; this.hurtAny = true; if (t.local) { this.ui.hurt(); if (m.d > 2) this.shakeIt(.22); if (!m.u) sfx('hurt'); }
       if (m.d > 5 && t.atkT < 0) t.stun = Math.max(t.stun, .14);
     } else {
-      if (t.hidden) return; if (t.shield > 0) { m.d *= .08; m.st = 0; if (!this.shTip) { this.shTip = true; this.ui.toast('Un escudo lo protege: dispara a los tres cristales'); } sfx('block'); }
+      if (t.hidden) return; if (t.shield > 0) { m.d *= .08; m.st = 0; if (!this.shTip) { this.shTip = true; this.ui.toast('Tres cristales son su escudo:\nrómpelos, queda desnudo.'); } sfx('block'); }
       if (t.stagger > 0) m.d *= 1.5; t.hp -= m.d; t.awake = true; if (t.k !== 'boss' && m.st) { t.stun = Math.max(t.stun, m.st); t.wind = -1; t.mvT = null; } if (t.k === 'boss') m.kb = 0; if (src?.local) { this.stop = m.c ? .09 : .045; }
     }
     t.kx += -Math.sin(toSrc) * m.kb; t.kz += -Math.cos(toSrc) * m.kb; if (!m.u || t.local) { if (!m.u) this.hitFx(t, m); }
@@ -262,31 +278,49 @@ export class Game {
     const F = this.flags; for (const e of this.w.ents) {
       if (e.k.startsWith('cofre') && F[e.id]) { e.done = true; e.lid.rotation.x = -1.9; } if (e.k === 'cofreJefe' && F['boss_' + e.boss] && !e.g.visible) { e.g.visible = true; this.w.circle(e.x, e.z, .85); if (!fast) this.puff(V(e.x, e.y0, e.z), 26, 0xffd35a); }
       if (e.k === 'reja' && (F[e.id] || e.after && F['boss_' + e.after])) this.gate(e, true, fast); if (['telarana', 'grieta', 'falso', 'puertaRunas'].includes(e.k) && F[e.id]) { e.done = true; e.B(true, false); if (e.k === 'puertaRunas') { e.open = true; e.move.position.y = -4.2; } else e.g.visible = false; }
-      if (e.k === 'cristal' && F[e.id]) this.setLit(e, true); if (e.k === 'brasero' && F[e.id]) this.setLit(e, true); if (e.runes) e.runes.forEach((m, i) => m.material.userData.u.uGlow.value.setScalar(F['rune' + i] ? 3 : 0));
+      if (e.k === 'cristal' && F[e.id]) this.setLit(e, true); if ((e.k === 'brasero' || e.k === 'hachon') && F[e.id]) this.setLit(e, true); if (e.runes) e.runes.forEach((m, i) => m.material.userData.u.uGlow.value.setScalar(F['rune' + i] ? 3 : 0));
+    } this.bridges(fast);
+  }
+  /* ---- hachones, salas a oscuras y puentes de luz ---- */
+  ignite(e) {
+    if (e.lit) return; this.setLit(e, true); sfx('burn'); this.spark(e.x, e.ty + .3, e.z, 0xffa040, 26, 3, -.3); const S = this.w.ents.filter(q => q.k === 'hachon' && q.set === e.set), win = (gate, t) => { S.forEach(q => { if (q.lit) this.flags[q.id] = 1; }); this.flag(gate); this.applyFlags(); sfx('ach'); award('luz'); this.unlocked(t); };
+    if (e.set === 'A') { if (S.every(q => q.lit)) win('gL1', 'La reja de la Cripta se abre'); else this.ui.toast('Una boca ya responde:\nbusca dónde está su doble.'); }
+    if (e.set === 'B') { this.nseq ||= 0; if (e.ord === this.nseq) { if (++this.nseq === 3) { win('gL2', 'La reja del Laboratorio se abre'); if (!this.skull) award('nombres'); } } else { if (e.ord < 0) this.skull = 1; this.nseq = 0; setTimeout(() => { sfx('wrong'); S.forEach(q => { if (!this.flags[q.id]) { if (q.lit) this.puff(V(q.x, q.ty, q.z), 10, 0x6a6070); this.setLit(q, false); } }); }, 650); this.ui.toast(e.ord < 0 ? 'La calavera bosteza:\nse traga la luz y reza.' : 'No es ese el nombre que sigue:\nvuelve al verso, que lo dice.'); } }
+    if (e.set === 'C') { award('luz'); if (e.brief) { e.off = this.t + e.brief; this.ui.toast('Breve llama, breve puente:\n¡cruza ya, antes que reviente!', 1); } else this.flag(e.id); this.bridges(); }
+  }
+  bridges(fast) {
+    for (const e of this.w.ents) if (e.k === 'puenteLuz') {
+      const on = this.w.ents.some(q => q.lit && e.by.includes(q.id)); if (!!e.on === on) continue; e.on = on; e.fade = fast ? 1 : e.fade || 0; this.w.ver = (this.w.ver || 0) + 1; for (const [x, z] of e.cells) this.w.type[this.w.i(x, z)] = on ? 1 : 2; if (on) { e.g.visible = true; if (!fast) { sfx('crystal'); for (const [x, z] of e.cells) this.spark(x * 2 + 1, .2, z * 2 + 1, 0xffc060, 6, 2, -.2); } continue; }
+      sfx('wrong'); for (const a of [...this.actors]) if (a.alive && e.cells.some(([x, z]) => Math.abs(a.pos.x - x * 2 - 1) < 1.4 && Math.abs(a.pos.z - z * 2 - 1) < 1.4) && !this.w.fits(a.pos.x, a.pos.z, 0, a.r)) this.fall(a);
     }
   }
+  /** Quien se queda sin suelo vuelve a la orilla más cercana, con un golpe. */
+  fall(a) { let b = null, bd = 1e9; const cx = Math.floor(a.pos.x / CELL), cz = Math.floor(a.pos.z / CELL); for (let x = cx - 6; x < cx + 7; x++) for (let z = cz - 6; z < cz + 7; z++) { const X = x * 2 + 1, Z = z * 2 + 1, d = Math.hypot(X - a.pos.x, Z - a.pos.z); if (d < bd && this.w.fits(X, Z, 0, .4)) { bd = d; b = [X, Z]; } } this.puff(a.pos, 14, 0x6a6070); if (b) a.pos.set(b[0], 0, b[1]); if (a.k === 'hero') { a.rollT = -1; a.hook = null; this.applyDmg(a, { d: 14, x: a.pos.x, z: a.pos.z, kb: 0, st: 0, u: 1 }, null); if (a.alive) this.ui.toast('Se apagó la luz de pronto:\nel abismo nunca es sordo.'); } }
+  /** 0 = iluminada, 1 = a oscuras. */
+  darkOf(r) { if (!r?.dark || r.gate && this.flags[r.gate]) return 0; const L = this.w.ents.filter(e => e.k === 'hachon' && this.w.room[this.w.i(e.cx, e.cz)] === r.id && !e.brief); return 1 - (r.floor || .4) * L.filter(e => e.lit).length / (L.length || 1); }
   gate(e, open, fast) { if (e.open === open) return; e.open = open; e.B(false, !open); if (fast) e.move.position.y = open ? -3.9 : 0; else if (dist(e, this.me.pos) < 40) sfx('gate'); }
-  setLit(e, on) { e.lit = on; if (e.k === 'brasero') { e.fire.visible = e.halo.visible = on; e.done = on; } else { e.mt.userData.u.uGlow.value.setScalar(on ? 2.2 : 0); e.halo.material.opacity = on ? .95 : .35; e.halo.scale.setScalar(on ? 3.8 : 2.4); } }
+  setLit(e, on) { e.lit = on; if (e.k === 'brasero' || e.k === 'hachon') { e.fire.visible = e.halo.visible = on; e.done = on; } else { e.mt.userData.u.uGlow.value.setScalar(on ? 2.2 : 0); e.halo.material.opacity = on ? .95 : .35; e.halo.scale.setScalar(on ? 3.8 : 2.4); } }
   flag(id) { this.flags[id] = 1; this.persist(); }
   hitCrystal(e) {
     if (e.lit) return; this.setLit(e, true); sfx('crystal'); this.spark(e.x, e.ty, e.z, e.col, 26, 5); award('arco'); const E = f => this.w.ents.filter(f), all = L => L.every(q => q.lit);
     if (e.on) { this.flag(e.id); this.flag(e.on); this.applyFlags(); this.unlocked('La reja del este se abre'); award('regreso'); }
-    if (e.twin) { const L = E(q => q.twin); e.off = this.t + 5; if (all(L)) { L.forEach(q => { q.off = 0; this.flag(q.id); }); this.flag('gK'); this.applyFlags(); award('reloj'); this.unlocked('Una cámara secreta se abre al este'); } else this.ui.toast('El otro gemelo… ¡cinco segundos!'); }
-    if (e.seq !== undefined) { this.seq = this.seq || 0; if (e.seq === this.seq) { this.seq++; if (this.seq === 3) { E(q => q.seq !== undefined).forEach(q => this.flag(q.id)); this.flag('gQ'); this.applyFlags(); award('acertijo'); this.unlocked('El paso al Gran Alambique está abierto'); } } else { this.seq = 0; sfx('wrong'); this.ui.toast('Ese no era el orden. Busca la receta en la bodega.'); setTimeout(() => E(q => q.seq !== undefined).forEach(q => this.setLit(q, false)), 500); } }
+    if (e.twin) { const L = E(q => q.twin); e.off = this.t + 5; if (all(L)) { L.forEach(q => { q.off = 0; this.flag(q.id); }); this.flag('gK'); this.applyFlags(); award('reloj'); this.unlocked('Una cámara secreta se abre al este'); } else this.ui.toast('Un gemelo ya despierta:\n¡cinco pulsos, y se cierra!'); }
+    if (e.seq !== undefined) { this.seq = this.seq || 0; if (e.seq === this.seq) { this.seq++; if (this.seq === 3) { E(q => q.seq !== undefined).forEach(q => this.flag(q.id)); this.flag('gQ'); this.applyFlags(); award('acertijo'); this.unlocked('El paso al Gran Alambique está abierto'); } } else { this.seq = 0; sfx('wrong'); this.ui.toast('Ese no era el buen camino:\nla bodega guarda el signo.'); setTimeout(() => E(q => q.seq !== undefined).forEach(q => this.setLit(q, false)), 500); } }
     if (e.eco) { const L = E(q => q.eco), b = this.bossOn; if (!b) { setTimeout(() => this.setLit(e, false), 900); return; } if (all(L)) { b.shield = 0; b.shT = 15; b.stagger = 3.5; this.shakeIt(.4); this.ui.toast('¡El escudo se rompe! Ataca ahora', 1); sfx('breakw'); } }
   }
   unlocked(t) { this.ui.banner('Camino abierto', t); }
-  burn(e) { if (e.done) return; if (e.k === 'telarana') { e.done = true; e.B(true, false); sfx('burn'); e.burnT = 1; this.flag(e.id); this.unlocked('La telaraña arde'); award('regreso'); } if (e.k === 'brasero') { this.setLit(e, true); sfx('burn'); this.flag(e.id); const L = this.w.ents.filter(q => q.k === 'brasero'); if (L.every(q => q.lit)) { this.flag('gB'); this.applyFlags(); award('fuego'); this.unlocked('El taller de Gorrak se abre'); } else this.ui.toast(`Braseros encendidos: ${L.filter(q => q.lit).length} de 3`); } }
+  burn(e) { if (e.done) return; if (e.k === 'hachon') { this.ignite(e); return; } if (e.k === 'telarana') { e.done = true; e.B(true, false); sfx('burn'); e.burnT = 1; this.flag(e.id); this.unlocked('La telaraña arde'); award('regreso'); } if (e.k === 'brasero') { this.setLit(e, true); sfx('burn'); this.flag(e.id); const L = this.w.ents.filter(q => q.k === 'brasero'); if (L.every(q => q.lit)) { this.flag('gB'); this.applyFlags(); award('fuego'); this.unlocked('El taller de Gorrak se abre'); } else this.ui.toast(`Braseros encendidos: ${L.filter(q => q.lit).length} de 3`); } }
   breakWall(e) { e.done = true; e.B(true, false); e.g.visible = false; this.flag(e.id); sfx('breakw'); this.shakeIt(.4); for (let i = 0; i < 26; i++) this.spark(e.x + (rnd() - .5) * 1.6, e.y0 + rnd() * 3.4, e.z + (rnd() - .5) * 1.6, 0x9a9099, 1, 3, .5); if (e.k === 'grieta') { this.unlocked('El muro se derrumba'); award('regreso'); } else this.ui.toast('¡Era un muro falso!'); }
-  strikeWall(a) { for (const e of this.w.ents) if ((e.k === 'grieta' || e.k === 'falso') && !e.done && Math.hypot(e.x - a.pos.x, e.z - a.pos.z) < 2.6) { if (e.k === 'grieta' && !this.save.tools.includes('martillo')) { this.ui.toast('Está agrietado, pero hace falta un buen martillo'); return false; } this.attack(a); setTimeout(() => e.done || this.breakWall(e), 160); return true; } return false; }
+  strikeWall(a) { for (const e of this.w.ents) if ((e.k === 'grieta' || e.k === 'falso') && !e.done && Math.hypot(e.x - a.pos.x, e.z - a.pos.z) < 2.6) { if (e.k === 'grieta' && !this.save.tools.includes('martillo')) { this.ui.toast('Grieta tiene, mas no cede:\npide un mazo que la quiebre.'); return false; } if (e.k === 'grieta' && a.torch) { this.ui.toast('El martillo pide las dos manos. Guarda la antorcha' + this.key('G')); return true; } if (!this.noHit(a)) this.attack(a); setTimeout(() => e.done || this.breakWall(e), 160); return true; } return false; }
   findUse(a) {
     let b = null, bd = 9; const near = (e, r, label, fn) => { const d = Math.hypot(e.x - a.pos.x, e.z - a.pos.z); if (d < r && d < bd) { bd = d; b = { label, fn, e }; } };
     for (const e of this.w.ents) {
       if (Math.abs(e.x - a.pos.x) > 20 || Math.abs(e.z - a.pos.z) > 20) continue;
       if (e.k.startsWith('cofre') && !e.done && e.g.visible) near(e, 2.2, 'Abrir cofre', () => this.openChest(e));
-      if (e.k === 'hoguera') near(e, 2.4, 'Descansar', () => this.rest(e)); if (e.k === 'cartel') near(e, 2.2, 'Leer', () => this.ui.read(e.txt));
+      if (e.k === 'hoguera') near(e, 2.4, 'Descansar', () => this.rest(e)); if (e.k === 'cartel') near(e, 2.2, 'Leer verso', () => this.ui.read(e.txt));
       if (e.k === 'falso' && !e.done) near(e, 2.3, 'Examinar muro', () => this.breakWall(e)); if (e.k === 'grieta' && !e.done && this.save.tools.includes('martillo')) near(e, 2.5, 'Romper muro', () => this.strikeWall(a));
-      if (e.k === 'puertaRunas' && !e.done) near(e, 3, `Puerta de runas (${this.save.runes}/3)`, () => { if (this.save.runes >= 3) { e.done = e.open = true; e.B(true, false); this.flag(e.id); sfx('gate'); this.unlocked('El Santuario te espera'); } else this.ui.toast('Faltan runas. Cada jefe guarda una.'); });
+      if (e.k === 'hachon' && !e.lit && !e.pillar) near(e, 2.4, a.torch ? 'Encender hachón' : 'Encender (necesitas la antorcha)', () => a.torch ? this.ignite(e) : this.ui.toast('Fuego pide el hierro frío:\nsaca la antorcha contigo' + this.key('G') + '.'));
+      if (e.k === 'puertaRunas' && !e.done) near(e, 3, `Puerta de runas (${this.save.runes}/3)`, () => { if (this.save.runes >= 3) { e.done = e.open = true; e.B(true, false); this.flag(e.id); sfx('gate'); this.unlocked('El Santuario te espera'); } else this.ui.toast('Tres runas guardan tres jefes:\nsin las tres, nadie me mueve.'); });
     }
     if (!b && this.save.tools.includes('gancho')) { let bs = 1.25, P = null; for (const e of this.w.ents) if (e.k === 'poste') { const d = Math.hypot(e.x - a.pos.x, e.z - a.pos.z); if (d < 3.4 || d > 17) continue; const o = Math.abs(angDiff(this.camYaw + PI, Math.atan2(e.x - a.pos.x, e.z - a.pos.z))) + d * .01; if (o < bs && this.gap(a.pos.x, a.pos.z, e.x, e.z) && this.w.los(a.pos.x, a.pos.y + 1.4, a.pos.z, e.x, e.y0 + 2.2, e.z)) { bs = o; P = e; } } this.hookT = P; if (P) b = { label: 'Lanzar gancho', fn: () => this.hook(a, P), e: P }; } else this.hookT = null;
     return b;
@@ -301,14 +335,14 @@ export class Game {
     if (e.pot) { s.pots = Math.min(s.maxPots, s.pots + e.pot); }
     if (this.vs) { items.forEach(id => this.gain(id)); if (e.pot) this.ui.toast('+1 poción'); this.refreshTools(); return; }
     award('cofre'); if (e.hid) { award('oculto'); count('ocultos', this.w.ents.filter(q => q.hid && (this.flags[q.id] || q === e)).length, true); }
-    const cards = []; if (e.tool && !s.tools.includes(e.tool)) { s.tools.push(e.tool); cards.push({ tool: e.tool, ...TOOLS[e.tool] }); } if (e.rune !== undefined) { this.flags['rune' + e.rune] = 1; s.runes = [0, 1, 2].filter(i => this.flags['rune' + i]).length; cards.push({ rune: 1, n: 'Runa del monolito', d: `Llevas ${s.runes} de 3. La puerta del norte, en la galería del Salón Hundido, las espera.` }); }
+    const cards = []; if (e.tool && !s.tools.includes(e.tool)) { s.tools.push(e.tool); cards.push({ tool: e.tool, ...TOOLS[e.tool] }); } if (e.rune !== undefined) { this.flags['rune' + e.rune] = 1; s.runes = [0, 1, 2].filter(i => this.flags['rune' + i]).length; cards.push({ rune: 1, n: 'Runa del monolito', d: `Llevas ${s.runes} de 3.\nAl norte del gran Salón\nhay puerta para su son.` }); }
     for (const id of items) { const dup = s.inv.includes(id); if (!dup) { s.inv.push(id); if (ITEMS[id].t === 4) award('legendario'); } else this.xp(40); const cur = s.gear[ITEMS[id].slot]; const auto = !dup && !cur; if (auto) this.equip(id); cards.push({ id, dup, auto, better: !dup && gearScore(id) > gearScore(cur) }); }
     if (e.pot) cards.push({ pot: e.pot, n: e.pot > 1 ? `${e.pot} pociones` : 'Poción', d: 'Recupera vida al beberla.' }); if (e.tool === 'arco') { const c = this.w.ents.find(q => q.id === 'gE'); if (c) this.hintBow = true; }
-    this.flag(e.id); this.applyFlags(); this.refreshTools(); setTimeout(() => this.ui.loot(cards, () => { if (e.final) this.ui.ending(); }), 550);
+    if (e.prize) award(e.prize); this.flag(e.id); this.applyFlags(); this.refreshTools(); setTimeout(() => this.ui.loot(cards, () => { if (e.final) this.ui.ending(); }), 550);
   }
   gain(id) { const s = this.save, slot = ITEMS[id].slot; if (!s.inv.includes(id)) s.inv.push(id); if (ITEMS[id].t === 4) award('legendario'); const up = gearScore(id) > gearScore(s.gear[slot]); if (up) this.equip(id); this.ui.toast(ITEMS[id].n + (up ? ' equipado' : ' guardado'), 0, id); sfx('item'); }
-  equip(id) { const s = this.save, a = this.me, sl = ITEMS[id].slot; s.gear[sl] = id; a.gear = { ...s.gear }; if (sl === 'arco' && !s.tools.includes('arco')) s.tools.push('arco'); this.restat(a); a.m.setGear(a.gear); if (Object.keys(s.gear).filter(k => s.gear[k]).length >= 6) award('equipo'); this.refreshTools(); }
-  unequip(sl) { if (sl === 'arma') return; const a = this.me; delete this.save.gear[sl]; a.gear = { ...this.save.gear }; this.restat(a); a.m.setGear(a.gear); this.refreshTools(); }
+  equip(id) { const s = this.save, a = this.me, sl = ITEMS[id].slot; s.gear[sl] = id; a.gear = { ...s.gear }; if (sl === 'arco' && !s.tools.includes('arco')) s.tools.push('arco'); this.restat(a); this.dress(a); if (Object.keys(s.gear).filter(k => s.gear[k]).length >= 6) award('equipo'); this.refreshTools(); }
+  unequip(sl) { if (sl === 'arma') return; const a = this.me; delete this.save.gear[sl]; a.gear = { ...this.save.gear }; this.restat(a); this.dress(a); this.refreshTools(); }
   rest(e) { const s = this.save, a = this.me; if (this.bossOn) return; s.at = e.id; a.hp = a.max; s.pots = Math.max(s.pots, 3); sfx('rest'); this.spawnFoes(); this.ring(a.pos, 4, 0xff9a4a); this.ui.toast('Partida guardada. Los monstruos regresan.', 1); this.persist(); this.refreshTools(); }
   persist() { if (this.vs) return; this.save.seen = this.w.rooms.filter(r => r.seen).map(r => r.id); store.saveGame(this.save); }
   pickup(id, p) {
@@ -321,10 +355,12 @@ export class Game {
     if (a.hook) { const h = a.hook; h.t += dt / .55; const k = smooth(h.t); a.pos.set(lerp(h.x0, h.x, k), lerp(h.y0, h.y1, k) + Math.sin(k * PI) * 1.1, lerp(h.z0, h.z, k)); this.rope.visible = true; this.rope.position.set(a.pos.x, a.pos.y + 1.3, a.pos.z); this.rope.lookAt(h.e.x, h.e.y0 + 2.6, h.e.z); this.rope.scale.z = Math.hypot(h.e.x - a.pos.x, h.e.y0 + 1.3 - a.pos.y, h.e.z - a.pos.z); if (h.t >= 1) { a.hook = null; a.stun = 0; this.rope.visible = false; } }
     for (const e of this.w.ents) {
       if (e.opening || e.done && e.lid) e.lid.rotation.x = damp(e.lid.rotation.x, -1.9, 7, dt); if (e.open !== undefined && e.move) e.move.position.y = damp(e.move.position.y, e.open ? -4.2 : 0, e.open ? 2.2 : 9, dt); if (e.k === 'cristal') { e.move.rotation.y += dt * (e.lit ? 2.4 : .7); if (e.off && t > e.off) { e.off = 0; if (!this.flags[e.id]) { this.setLit(e, false); sfx('wrong'); } } }
+      if (e.k === 'hachon' && e.off && t > e.off) { e.off = 0; if (!this.flags[e.id]) { this.setLit(e, false); this.bridges(); } }
+      if (e.k === 'puenteLuz' && (e.on || e.fade > 0)) { e.fade = clamp((e.fade || 0) + (e.on ? dt * 1.6 : -dt * 3), 0, 1); const q = e.on && !this.w.ents.some(h => h.lit && !h.off && e.by.includes(h.id)) && this.w.ents.find(h => h.off && e.by.includes(h.id)), left = q ? q.off - t : 9; e.mt.userData.u.uFade.value = left < 4 ? .55 + .4 * Math.sin(t * (22 - left * 4)) : e.fade; e.mt.userData.u.uGlow.value.setScalar(.25 + Math.sin(t * 3) * .08); e.g.visible = e.fade > 0; }
       if (e.burnT > 0) { e.burnT -= dt * .9; e.move.scale.y = Math.max(.02, e.burnT); e.move.material = this.burnM ||= (() => { const m = makeMat(); m.userData.u.uFlash.value.setRGB(1.6, .5, .08); return m; })(); for (let i = 0; i < 3; i++) this.spark(e.x + (rnd() - .5) * 4, e.y0 + rnd() * 3 * e.burnT, e.z, 0xff8a2a, 1, 1.4, -1); if (e.burnT <= 0) e.g.visible = false; } if (e.fire?.visible) { e.fire.rotation.y += dt * 3; e.fire.scale.y = 1 + Math.sin(t * 13) * .12; }
       if (e.ring) e.ring.rotation.y += dt * (this.hookT === e ? 6 : 1);
     }
-    if (!this.vs) { const id = this.w.room[this.w.cell(a.pos.x, a.pos.z)], r = this.w.rooms[id]; if (r && !r.seen) { r.seen = true; if (!r.boss) this.persist(); } if (r && r.name !== this.roomName) { this.roomName = r.name; if (!r.boss) this.ui.zone(r.name); } if (r?.boss && !this.bossOn && a.alive && !this.flags['boss_' + r.boss]) { const e = this.w.ents.find(q => q.k === 'rejaJefe' && q.boss === r.boss), b = this.actors.find(q => q.kind === r.boss && q.alive); if (b && dist(a.pos, e) > 3.2) this.startBoss(b); } }
+    if (!this.vs) { const id = this.w.room[this.w.cell(a.pos.x, a.pos.z)], r = this.w.rooms[id]; if (r && !r.seen) { r.seen = true; if (!r.boss) this.persist(); } if (r && r.name !== this.roomName) { this.roomName = r.name; if (!r.boss) this.ui.zone(r.name); if (!a.torch && this.darkOf(r) > .3) setTimeout(() => { if (this.roomName === r.name && this.darkOf(r) > .3 && !a.torch && this.ui.game === this) this.ui.toast('No se cruza a ciegas esto:\nsaca la antorcha primero' + this.key('G') + '.', 1); }, 2600); } if (r?.boss && !this.bossOn && a.alive && !this.flags['boss_' + r.boss]) { const e = this.w.ents.find(q => q.k === 'rejaJefe' && q.boss === r.boss), b = this.actors.find(q => q.kind === r.boss && q.alive); if (b && dist(a.pos, e) > 3.2) this.startBoss(b); } }
     else { const r = this.w.rooms[this.w.room[this.w.cell(a.pos.x, a.pos.z)]]; if (r) { r.seen = true; if (r.name !== this.roomName) { this.roomName = r.name; this.ui.zone(r.name); } } }
   }
 
@@ -341,8 +377,8 @@ export class Game {
       for (let i = 0; i < n && !end; i++) {
         p.x += p.vx * dt / n; p.y += p.vy * dt / n; p.z += p.vz * dt / n;
         for (const t of this.actors) if (t.alive && t !== p.own && this.hostile(p.own, t) && !t.hidden && Math.hypot(t.pos.x - p.x, t.pos.z - p.z) < t.r + .28 && p.y > t.pos.y - .2 && p.y < t.pos.y + this.mid(t) * 2.1) { if (!p.ghost) { this.damage(t, p.dmg * (p.k === 'fuego' ? 1.2 : 1), p.own, { kb: 2, stun: .15 }); } end = true; break; }
-        if (!end && p.own.local && p.arrow) for (const e of this.w.ents) { if (e.k === 'cristal' && !e.lit && Math.hypot(e.x - p.x, e.ty - p.y, e.z - p.z) < e.r) { this.hitCrystal(e); end = true; break; } if (e.k === 'brasero' && !e.lit && p.k === 'fuego' && Math.hypot(e.x - p.x, e.z - p.z) < e.r) { this.burn(e); end = true; break; } }
-        if (!end && this.w.solidAt(p.x, p.z, p.y)) { const b = this.w.block.get(this.w.cell(p.x, p.z)); if (b?.e.k === 'telarana' && p.own.local) { if (p.k === 'fuego') this.burn(b.e); else this.ui.toast('La flecha se pega a la telaraña. Haría falta fuego.'); } this.spark(p.x, p.y, p.z, p.k === 'orbe' ? 0xb79cff : 0xcfc2ae, 5, 2); end = true; }
+        if (!end && p.own.local && p.arrow) for (const e of this.w.ents) { if (e.k === 'cristal' && !e.lit && Math.hypot(e.x - p.x, e.ty - p.y, e.z - p.z) < e.r) { this.hitCrystal(e); end = true; break; } if ((e.k === 'brasero' || e.k === 'hachon' && Math.abs(e.ty - p.y) < 1.5) && !e.lit && p.k === 'fuego' && Math.hypot(e.x - p.x, e.z - p.z) < e.r) { this.burn(e); end = true; break; } }
+        if (!end && this.w.solidAt(p.x, p.z, p.y)) { const b = this.w.block.get(this.w.cell(p.x, p.z)); if (b?.e.k === 'telarana' && p.own.local) { if (p.k === 'fuego') this.burn(b.e); else this.ui.toast('Flecha fría aquí se enreda:\nsolo el fuego la despeja.'); } this.spark(p.x, p.y, p.z, p.k === 'orbe' ? 0xb79cff : 0xcfc2ae, 5, 2); end = true; }
       }
       p.m.position.set(p.x, p.y, p.z); if (!p.arrow) p.m.rotation.x += dt * 6; if (p.k === 'fuego' && rnd() < .7) this.spark(p.x, p.y, p.z, 0xff8a2a, 1, .6, -.6); if (end) { if (!p.arrow) this.spark(p.x, p.y, p.z, { orbe: 0xb79cff, limo: 0x9be04a, runa: 0x7fc4ff, roca: 0x9a8a80 }[p.k], 8, 3); this.scene.remove(p.m); this.shots.splice(this.shots.indexOf(p), 1); }
     }
@@ -350,7 +386,7 @@ export class Game {
   separate() { const L = this.actors; for (let i = 0; i < L.length; i++) { const a = L[i]; if (!a.alive || dist(a.pos, this.me.pos) > 30) continue; for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (!b.alive) continue; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, m = (a.r + b.r) * .92, d = Math.hypot(dx, dz); if (d < m && d > 1e-3 && Math.abs(a.pos.y - b.pos.y) < 1.5 && a.rollT < 0 && b.rollT < 0) { const q = (m - d) / d, ka = a.k === 'boss' || a.remote ? 0 : b.k === 'boss' ? 1 : .5, kb = b.k === 'boss' || b.remote ? 0 : a.k === 'boss' ? 1 : .5; if (ka) this.w.move(a.pos, -dx * q * ka, -dz * q * ka, a.r * .8); if (kb) this.w.move(b.pos, dx * q * kb, dz * q * kb, b.r * .8); } } } }
 
   /* ================= bots del Versus ================= */
-  botEquip(a, id) { const s = ITEMS[id].slot; if (gearScore(id) > gearScore(a.gear[s])) { a.gear[s] = id; this.restat(a); a.m.setGear(a.gear); } }
+  botEquip(a, id) { const s = ITEMS[id].slot; if (gearScore(id) > gearScore(a.gear[s])) { a.gear[s] = id; this.restat(a); this.dress(a); } }
   botXp(a, t) { a.bxp = (a.bxp || 0) + t.d.xp * 2; if (a.bxp > 34 + a.lvl * 26) { a.bxp = 0; a.lvl++; this.restat(a); a.hp = Math.min(a.max, a.hp + 35); } if (rnd() < .35) this.botEquip(a, pick(LOOT[rnd() < .3 ? 1 : 0])); }
   bot(a, dt) {
     a.want = 0; a.block = false; a.blockYaw = null; a.think = (a.think || 0) - dt; a.bcd = (a.bcd ?? 1) - dt; const C = this.w.center, out = Math.hypot(a.pos.x - C.x, a.pos.z - C.z);
@@ -381,14 +417,14 @@ export class Game {
   gearList(g) { return ['arma', 'arco', 'escudo', 'armadura', 'casco'].map(k => g[k] || '').join('|'); }
   netStep(dt) {
     this.nT = (this.nT || 0) - dt; if (this.nT > 0) return; this.nT = .11; const r = v => Math.round(v * 100) / 100, N = this.net;
-    for (const a of this.actors) if (a.k === 'hero' && !a.remote && (a.alive || a.local)) N.send({ k: 's', id: a.pid, p: [r(a.pos.x), r(a.pos.z), r(a.yaw)], h: Math.round(a.hp), m: a.max, v: r(a.spdNow), n: [a.nAtk || 0, a.combo, a.nRoll || 0, a.nCast || 0], b: a.block ? 1 : 0, a: r(a.aim), g: this.gearList(a.gear), d: a.alive ? 0 : 1, l: a.lvl });
+    for (const a of this.actors) if (a.k === 'hero' && !a.remote && (a.alive || a.local)) N.send({ k: 's', id: a.pid, p: [r(a.pos.x), r(a.pos.z), r(a.yaw)], h: Math.round(a.hp), m: a.max, v: r(a.spdNow), n: [a.nAtk || 0, a.combo, a.nRoll || 0, a.nCast || 0], b: a.block ? 1 : 0, a: r(a.aim), g: this.gearList(a.gear), o: (a.torch ? 1 : 0) + (a.hand === 'escudo' ? 2 : 0), d: a.alive ? 0 : 1, l: a.lvl });
     if (N.host) { this.mT = ((this.mT || 0) + 1) % 2; if (!this.mT) { const L = this.actors.filter(a => a.team === 'e' && a.alive).map(a => [a.id, r(a.pos.x), r(a.pos.z), r(a.yaw), Math.round(a.hp), (a.wind >= 0 ? 1 : 0), a.nAtk || 0, r(a.spdNow)]); for (let i = 0; i < L.length; i += 45) N.send({ k: 'm', l: L.slice(i, i + 45) }); } this.cT = (this.cT || 0) + 1; if (this.cT % 14 === 0) N.send({ k: 'st', t: r(this.t), c: this.w.ents.filter(e => e.done).map(e => e.id), a: this.actors.filter(a => a.team === 'e' && a.alive).map(a => a.id) }); }
   }
   num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
   onNet(m, from) {
     const n = this.num, H = id => this.actors.find(a => a.pid === id), E = id => this.actors.find(a => a.team === 'e' && a.id === id), owns = a => a && a.remote && (a.pid === from || a.bot); if (m.from && !this.host) from = m.from;
     switch (m.k) {
-      case 's': { const a = H(m.id); if (!owns(a) || !Array.isArray(m.p)) return; a.net = { x: n(m.p[0]), z: n(m.p[1]), yaw: n(m.p[2]), v: n(m.v) }; a.hp = n(m.h); a.max = n(m.m) || 100; a.block = !!m.b; a.aim = n(m.a); a.lvl = n(m.l) || 1; const q = Array.isArray(m.n) ? m.n : []; if (a.sAtk !== undefined && q[0] > a.sAtk) { a.atkT = 0; a.combo = n(q[1]); a.heavy = a.combo === 2; a.atkD = .45; this.slash(a); if (this.close(a)) sfx('swing'); } if (a.sRoll !== undefined && q[2] > a.sRoll) a.rollT = 0; if (a.sCast !== undefined && q[3] > a.sCast) { a.castT = .4; this.ring(a.pos, 3, 0xffd35a); } a.sAtk = q[0]; a.sRoll = q[2]; a.sCast = q[3]; if (typeof m.g === 'string' && m.g !== a.gl) { a.gl = m.g; const g = {}; m.g.split('|').forEach((id, i) => { const k = ['arma', 'arco', 'escudo', 'armadura', 'casco'][i]; if (k && ITEMS[id]?.slot === k) g[k] = id; }); a.gear = g; a.m.setGear(g); } if (m.d && a.alive) this.onNet({ k: 'pd', id: m.id, by: 0 }, from); break; }
+      case 's': { const a = H(m.id); if (!owns(a) || !Array.isArray(m.p)) return; a.net = { x: n(m.p[0]), z: n(m.p[1]), yaw: n(m.p[2]), v: n(m.v) }; a.hp = n(m.h); a.max = n(m.m) || 100; a.block = !!m.b; a.aim = n(m.a); a.lvl = n(m.l) || 1; const q = Array.isArray(m.n) ? m.n : []; if (a.sAtk !== undefined && q[0] > a.sAtk) { a.atkT = 0; a.combo = n(q[1]); a.heavy = a.combo === 2; a.atkD = .45; this.slash(a); if (this.close(a)) sfx('swing'); } if (a.sRoll !== undefined && q[2] > a.sRoll) a.rollT = 0; if (a.sCast !== undefined && q[3] > a.sCast) { a.castT = .4; this.ring(a.pos, 3, 0xffd35a); } a.sAtk = q[0]; a.sRoll = q[2]; a.sCast = q[3]; const o = n(m.o); if (o !== (a.on || 0)) { a.on = o; a.torch = !!(o & 1); a.hand = o & 2 ? 'escudo' : 'arma'; this.dress(a); if (this.close(a)) sfx(a.torch ? 'burn' : 'item'); } if (typeof m.g === 'string' && m.g !== a.gl) { a.gl = m.g; const g = {}; m.g.split('|').forEach((id, i) => { const k = ['arma', 'arco', 'escudo', 'armadura', 'casco'][i]; if (k && ITEMS[id]?.slot === k) g[k] = id; }); a.gear = g; a.m.setGear(g); } if (m.d && a.alive) this.onNet({ k: 'pd', id: m.id, by: 0 }, from); break; }
       case 'hit': { const a = m.h ? H(m.id) : this.host && E(m.id); if (!a || a.remote) return; this.applyDmg(a, { d: clamp(n(m.d), 0, 400), x: n(m.x), z: n(m.z), c: m.c ? 1 : 0, kb: clamp(n(m.kb), 0, 14), st: clamp(n(m.st), 0, 2), by: m.by, u: 0 }, H(m.by) || null); break; }
       case 'pd': { const a = H(m.id); if (!owns(a) || !a.alive) return; a.alive = false; a.hp = 0; this.heroDown(a, H(m.by), { u: m.u }); break; }
       case 'md': { const a = E(m.id); if (a?.alive && !this.host) this.foeDown(a, H(m.by)); break; }
@@ -408,7 +444,7 @@ export class Game {
   present(a, dt) {
     const g = a.m.group, far = dist(a.pos, this.me.pos) > 36; g.visible = !far && !a.hidden; if (a.tagEl) this.ui.placeTag(a.tagEl, a, g.visible && this.w.los(this.me.pos.x, this.me.pos.y + 1.5, this.me.pos.z, a.pos.x, a.pos.y + 1.5, a.pos.z)); if (!g.visible) return; g.position.copy(a.pos); g.rotation.y = a.yaw;
     const s = a.ps; s.t += dt * (a.stun > 0 && a.k !== 'hero' ? .2 : 1); s.spd = a.spdNow; s.atk = a.atkT >= 0 ? a.atkT : -1; s.combo = a.combo; s.heavy = a.heavy || a.d?.boss && a.combo % 2; s.block = a.block; s.aim = a.aim > 0 ? a.aim : a.shootT > 0 ? .1 : 0; s.roll = a.rollT; s.hurt = Math.max(0, a.flash); s.dead = a.alive ? 0 : a.dead || .01; s.wind = a.wind >= 0; s.air = a.air || 0; s.cast = a.castT > 0; pose(a.m, s, dt);
-    a.flash = Math.max(0, a.flash - dt * 6); const u = a.m.mat.userData.u; this.w.light(a.pos.x, a.pos.y + 1.2, a.pos.z, tmpC); if (a.k === 'hero') { tmpC.r += .26; tmpC.g += .24; tmpC.b += .22; } u.uGlow.value.copy(tmpC); const wf = s.wind ? .09 + Math.sin(this.t * 24) * .06 : 0, G = a.guard > 0 ? .35 : 0, st = a.stagger > 0 ? .25 : 0; u.uFlash.value.setRGB(a.flash * .8 + wf + G + st, a.flash * .7 + G * .8 + st, a.flash * .6 + G * .3); u.uFade.value = a.alive ? 1 : 1 - clamp((a.dead - .7) / .3, 0, 1) * .5;
+    a.flash = Math.max(0, a.flash - dt * 6); const u = a.m.mat.userData.u; this.w.light(a.pos.x, a.pos.y + 1.2, a.pos.z, tmpC); const nd = 1 - .8 * this.dk; if (a.k === 'hero') { tmpC.r += .26 * nd; tmpC.g += .24 * nd; tmpC.b += .22 * nd; if (a.torch) { tmpC.r += .2; tmpC.g += .12; tmpC.b += .05; } } u.uGlow.value.copy(tmpC); const wf = s.wind ? .09 + Math.sin(this.t * 24) * .06 : 0, G = a.guard > 0 ? .35 : 0, st = a.stagger > 0 ? .25 : 0; u.uFlash.value.setRGB(a.flash * .8 + wf + G + st, a.flash * .7 + G * .8 + st, a.flash * .6 + G * .3); u.uFade.value = a.alive ? 1 : 1 - clamp((a.dead - .7) / .3, 0, 1) * .5;
   }
   slash(a, c = 0xfff2d0) { const m = new THREE.Mesh(this.arcG, new THREE.MeshBasicMaterial({ color: a.gear?.arma && ITEMS[a.gear.arma]?.e ? ITEMS[a.gear.arma].c : c, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })), r = (a.k === 'boss' ? a.d.range + .4 : a.s?.reach !== undefined ? 1.95 + a.s.reach : (a.d?.range || 1.7) + .2); m.position.set(a.pos.x, a.pos.y + (a.k === 'boss' ? 1.4 : 1), a.pos.z); m.rotation.set(0, a.yaw, 0); m.scale.set(r * (a.combo % 2 ? -1 : 1), r, r); if (a.heavy) m.rotation.order = 'YXZ', m.rotation.z = 1.35; else m.rotation.order = 'YXZ', m.rotation.z = a.combo % 2 ? .25 : -.25; this.scene.add(m); this.fxs.push({ m, t: 0, d: .2, f: (m, k) => { m.material.opacity = .75 * (1 - k); m.rotation.y = a.yaw + (a.combo % 2 ? -1 : 1) * (k - .5) * .9; } }); }
   ring(p, r, c) { const m = new THREE.Mesh(this.ringG, new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, this.w.ground(p.x, p.z) + .12, p.z); this.scene.add(m); this.fxs.push({ m, t: 0, d: .55, f: (m, k) => { m.scale.setScalar(.3 + r * smooth(k ** .6)); m.material.opacity = 1 - k; } }); this.flash.color.set(c); this.flash.position.set(p.x, p.y + 1.5, p.z); this.flash.intensity = 40; }
@@ -424,8 +460,9 @@ export class Game {
   }
   applyZone(dt) {
     const a = this.me, z = this.w.zone[this.w.cell(a.pos.x, a.pos.z)] || this.zoneNow || 'azul'; if (z !== this.zoneNow) { this.zoneNow = z; if (!this.bossOn) setZone(z); } const Z = ZONES[z], k = 1 - Math.exp(-(dt === 1 ? 99 : 2.2) * dt), mob = this.vs ? .9 : 1; const L = (c, h) => c.lerp(tmpC.set(h), k);
-    L(this.hemi.color, Z.sky); L(this.hemi.groundColor, Z.gnd); L(this.sun.color, Z.sun); L(this.scene.fog.color, Z.fog); this.scene.background.copy(this.scene.fog.color); this.hemi.intensity = lerp(this.hemi.intensity, Z.amb * mob, k); this.sun.intensity = lerp(this.sun.intensity, Z.si * mob, k); L(this.lamp.color, Z.torch);
-    const p = a.pos, sx = Math.round(p.x), sz = Math.round(p.z); this.sun.position.set(sx - 8, p.y + 24, sz - 6); this.sun.target.position.set(sx, p.y, sz); this.lamp.position.set(p.x + Math.sin(a.yaw + .9) * .75, p.y + 2.35, p.z + Math.cos(a.yaw + .9) * .75); this.lamp.intensity = 20 + Math.sin(this.t * 13) * 1.3 + Math.sin(this.t * 7.3) * 1.2;
+    L(this.hemi.color, Z.sky); L(this.hemi.groundColor, Z.gnd); L(this.sun.color, Z.sun); const D = this.dk = damp(this.dk, this.vs ? 0 : this.darkOf(this.w.rooms[this.w.room[this.w.cell(a.pos.x, a.pos.z)]]), dt === 1 ? 99 : 2.6, dt); this.scene.fog.color.lerp(tmpC.set(Z.fog).multiplyScalar(1 - .9 * D), k); this.scene.background.copy(this.scene.fog.color); this.hemi.intensity = lerp(this.hemi.intensity, Z.amb * mob * (1 - .95 * D), k); this.sun.intensity = lerp(this.sun.intensity, Z.si * mob * (1 - .97 * D), k); L(this.lamp.color, Z.torch);
+    const p = a.pos, sx = Math.round(p.x), sz = Math.round(p.z); this.sun.position.set(sx - 8, p.y + 24, sz - 6); this.sun.target.position.set(sx, p.y, sz); this.lamp.position.set(p.x + Math.sin(a.yaw + .9) * .75, p.y + 2.35, p.z + Math.cos(a.yaw + .9) * .75); const fl = Math.sin(this.t * 13) * .06 + Math.sin(this.t * 7.3) * .06; this.lamp.distance = damp(this.lamp.distance, a.torch ? 20 : 13, 6, dt); this.lamp.intensity = damp(this.lamp.intensity, (a.torch ? 46 : lerp(17, 2.2, D)) * (1 + fl), 16, dt);
+    if (this.pool.length) { const H = this.w.ents.filter(e => (e.k === 'hachon' || e.k === 'brasero') && e.lit && dist(e, p) < 34).sort((x, y) => dist(x, p) - dist(y, p)); this.pool.forEach((l, i) => { const e = H[i]; if (e) l.position.set(e.x, e.ty + .75, e.z); l.intensity = e ? 42 * (1 + Math.sin(this.t * 11 + i * 2) * .06) : 0; }); }
   }
   updateCam(dt, snap) {
     const a = this.spec ? this.actors.find(q => q.k === 'hero' && q.alive) || this.me : this.me, p = a.pos, aim = this.me.aim > 0, D = aim ? Math.min(this.camDist, 6.2) : this.camDist, P = aim ? Math.min(this.camPitch, .3) : this.camPitch, sh = aim ? .8 : 0; if (this.bossOn && !aim) this.bz = damp(this.bz || 1, 1.22, 2, dt); else this.bz = damp(this.bz || 1, 1, 3, dt); this.cd = snap ? D : damp(this.cd || D, D * this.bz * (gfx.h > gfx.w ? 1.12 : 1), 6, dt); this.cp = snap ? P : damp(this.cp ?? P, P, 12, dt);
@@ -437,10 +474,12 @@ export class Game {
   hud(dt) { this.ui.hud(this, dt); }
   /** Pista del siguiente objetivo de la campaña. */
   goal() {
-    const F = this.flags, T = this.save.tools; if (F.b4) return 'Aventura completa. Busca los cofres ocultos que falten.';
-    if (!T.includes('arco')) return F.boss_reyoseo ? 'Abre el cofre del Rey Óseo' : 'Cruza el Salón Hundido hacia el oeste y vence al Rey Óseo'; if (!F.gE) return 'Vuelve al Salón Hundido y dispara al cristal sobre la reja del este';
-    if (!F.gQ) return 'Laboratorio: activa los tres cristales en el orden de la receta'; if (!T.includes('fuego')) return F.boss_granlimo ? 'Abre el cofre de Morvo' : 'Derrota a Morvo en el Gran Alambique'; if (!F.t0) return 'Vuelve a La Celda y quema la telaraña del sur (flechas de fuego: T)';
-    if (!T.includes('gancho')) return 'Abismo de Tablas: cruza el puente del oeste'; if (!F.gB) return 'Usa el gancho y enciende los tres braseros con fuego'; if (!T.includes('martillo')) return F.boss_gorrak ? 'Abre el cofre de Gorrak' : 'Derrota a Gorrak en su taller'; if (!F.gN) return 'Lleva las tres runas a la puerta norte del Salón Hundido'; if (!F.m3) return 'Rompe el muro agrietado de la Antesala'; return F.boss_eco ? 'Abre el último cofre' : 'Enfrenta a El Eco';
+    const F = this.flags, T = this.save.tools, C = (a, b) => a + '\n' + b; if (F.b4) return C('Calla el Eco, canta el pueblo;', 'quedan cofres en secreto.');
+    if (!T.includes('arco')) return F.boss_reyoseo ? C('Cayó el Rey, su cofre espera:', 'ábrelo y tensa la cuerda.') : F.gL1 ? C('Más allá, en la Cripta roja,', 'un rey de hueso te nombra.') : C('Al oeste, en sala ciega,', 'dos antorchas luz esperan.');
+    if (!F.gE) return C('Vuelve al Salón: en el este', 'un cristal tu flecha quiere.'); if (!F.gL2) return C('Cuatro nombres en penumbra:', 'lee el verso, luego alumbra.'); if (!F.gQ) return C('Tres cristales, una cuenta:', 'la bodega la recuerda.');
+    if (!T.includes('fuego')) return F.boss_granlimo ? C('Morvo es charco; queda el cofre:', 'quien lo abre, al fuego responde.') : C('Al norte hierve el caldero:', 'rinde a Morvo, gana el fuego.'); if (!F.t0) return C('En la Celda, al sur, la seda', 'teme a la flecha que quema.');
+    if (!T.includes('gancho')) return C('Cruza el puente del oeste:', 'allí un gancho te conviene.'); if (!F.gB) return C('Con el gancho y con las flechas', 'haz que tres braseros prendan.'); if (!T.includes('martillo')) return F.boss_gorrak ? C('Gorrak duerme entre virutas:', 'en su cofre un mazo busca.') : C('Gorrak ríe en su taller:', 'hazle la risa perder.');
+    if (!F.gN) return C('Lleva al norte del Salón', 'las tres runas en unión.'); if (!F.m3) return C('En la Antesala hay un muro', 'que al martillo está maduro.'); return F.boss_eco ? C('Se hizo el silencio en la sala:', 'un último cofre aguarda.') : C('El Eco repite y miente:', 'tápale la voz por siempre.');
   }
   dispose() { this.w.dispose(); for (const a of this.actors) a.tagEl?.remove(); if (this.net) { this.net.on = this.net.onleave = () => {}; this.net.leave(); this.net = null; } }
 }
