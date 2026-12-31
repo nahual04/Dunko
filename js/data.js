@@ -1,10 +1,10 @@
 // Datos del juego: clases, objetos, enemigos, zonas y logros.
 export const CLASSES = {
-  caballero: { n: 'Caballero', hero: 'Sir Aldric', d: 'Más vida. Bastión: te vuelves invulnerable 3 s y te curas.', hp: 25, atk: 0, def: 4, spd: 0, crit: 0, sk: 'Bastión', main: 0x596272, alt: 0x8d99a6, trim: 0xc9a54a },
-  enano: { n: 'Enano', hero: 'Brom', d: 'Más defensa. Terremoto: golpea y aturde a todo lo que te rodea.', hp: 15, atk: 1, def: 7, spd: -.25, crit: 0, sk: 'Terremoto', main: 0x7a4a2a, alt: 0x4b5a66, trim: 0xd0a045 },
-  runico: { n: 'Rúnico', hero: 'Velmar', d: 'Pociones más fuertes. Runas: cinco proyectiles que persiguen.', hp: 0, atk: 1, def: 0, spd: 0, crit: .04, sk: 'Runas', main: 0x2c3358, alt: 0xe4dfd0, trim: 0xd0a045 },
-  montaraz: { n: 'Montaraz', hero: 'Lyra', d: 'Más daño con flechas. Lluvia: abanico de siete flechas.', hp: 5, atk: 0, def: 1, spd: .25, crit: .05, sk: 'Lluvia', main: 0x35604a, alt: 0x6b4526, trim: 0xb58a4a },
-  sombra: { n: 'Sombra', hero: 'Nyx', d: 'Más velocidad y críticos. Paso oscuro: atraviesa enemigos.', hp: 0, atk: 1, def: 0, spd: .5, crit: .1, sk: 'Paso oscuro', main: 0x2d3350, alt: 0x3a2f45, trim: 0xb23a3a },
+  caballero: { n: 'Caballero', hero: 'Sir Aldric', d: 'Más vida. Bastión: te vuelves invulnerable 3 s y te curas.', hp: 25, atk: 0, def: 4, spd: 0, crit: 0, sk: 'Bastión', main: 0x5c6d78, alt: 0x8d99a6, trim: 0xc9a54a },
+  enano: { n: 'Enano', hero: 'Brom', d: 'Más defensa. Terremoto: golpea y aturde a todo lo que te rodea.', hp: 15, atk: 1, def: 7, spd: -.25, crit: 0, sk: 'Terremoto', main: 0x99693a, alt: 0x4b5a66, trim: 0xd0a045 },
+  runico: { n: 'Rúnico', hero: 'Velmar', d: 'Pociones más fuertes. Runas: cinco proyectiles que persiguen.', hp: 0, atk: 1, def: 0, spd: 0, crit: .04, sk: 'Runas', main: 0x46407a, alt: 0xe4dfd0, trim: 0xd0a045 },
+  montaraz: { n: 'Montaraz', hero: 'Lyra', d: 'Más daño con flechas. Lluvia: abanico de siete flechas.', hp: 5, atk: 0, def: 1, spd: .25, crit: .05, sk: 'Lluvia', main: 0x87875a, alt: 0x6b4526, trim: 0xb58a4a },
+  sombra: { n: 'Sombra', hero: 'Nyx', d: 'Más velocidad y críticos. Paso oscuro: atraviesa enemigos.', hp: 0, atk: 1, def: 0, spd: .5, crit: .1, sk: 'Paso oscuro', main: 0x5b4676, alt: 0x3a2f45, trim: 0xb23a3a },
 };
 export const SKINS = [0xf3cfae, 0xe0a97e, 0xb97a50, 0x8a5535, 0x5c3824];
 export const HAIRS = [0x2a1e1a, 0x6b3d1e, 0xb5672a, 0xe0b45a, 0xe9e4da, 0xa12f2a, 0x4a5fa8];
@@ -53,10 +53,32 @@ export const ITEMS = {
   corazon: { slot: 'amuleto', k: 'amuleto', n: 'Corazón de piedra', t: 3, hp: 40, c: 0xd6483c, g: 0x5d6673, e: .5 },
   luna: { slot: 'amuleto', k: 'amuleto', n: 'Lágrima de luna', t: 3, regen: 1, c: 0x8fd0ff, g: 0xe9f1ff, e: .8 },
 };
+// Forja: dos piezas de protección iguales se funden en una mejor, hasta dos niveles.
+export const FORGE = ['armadura', 'casco', 'escudo'];
+const tone = (c, k, add) => [16, 8, 0].reduce((n, q) => n | Math.min(255, Math.round((c >> q & 255) * k + add)) << q, 0);
+for (const [id, i] of Object.entries(ITEMS)) if (FORGE.includes(i.slot)) for (const lv of [1, 2]) {
+  const k = lv === 1 ? 1.4 : 2; ITEMS[id + '+' + lv] = { ...i, base: id, fg: lv, n: `${i.n} +${lv}`, t: Math.min(4, i.t + lv), def: Math.ceil(i.def * k + lv), hp: Math.round((i.hp || 0) * k + lv * 8), ...(i.crit ? { crit: i.crit + lv * .02 } : {}), ...(i.atk ? { atk: i.atk + lv * 2 } : {}), ...(i.blk ? { blk: Math.min(.97, i.blk + lv * .04) } : {}), c: lv === 1 ? tone(i.c, 1.18, 14) : tone(i.c, .62, 8), g: lv === 1 ? 0xe2b04a : 0xf0cf7a };
+}
+export const canForge = id => FORGE.includes(ITEMS[id]?.slot) && (ITEMS[id].fg || 0) < 2;
+export const forgeInto = id => (ITEMS[id].base || id) + '+' + ((ITEMS[id].fg || 0) + 1);
 export const SLOTS = [['arma', 'Arma'], ['arco', 'Arco'], ['escudo', 'Escudo'], ['armadura', 'Armadura'], ['casco', 'Casco'], ['amuleto', 'Amuleto']];
 export const RARITY = ['Común', 'Bueno', 'Raro', 'Épico', 'Legendario'];
 export const RCOL = ['#a89f94', '#7fb069', '#5aa0dc', '#c07ae0', '#f0a23a'];
 export const LOOT = [['soldado', 'daga', 'hierro', 'cuero', 'capucha', 'colmillo'], ['hacha', 'lanza', 'largo', 'guardian', 'malla', 'yelmo', 'cuernos', 'brasa'], ['carmesi', 'venenosa', 'huesos', 'dragon', 'placas', 'corazon', 'luna']];
+
+// La historia: el Señor Oscuro se llevó a la familia del héroe; cada carcelero guarda a uno.
+export const FAMILY = [
+  { id: 'fam0', boss: 'reyoseo', n: 'Inés', rel: 'tu hermana', av: { sex: 'm', cls: 'montaraz', hair: 1, style: 'coleta', beard: 'no', cloth: 3, plain: 1 }, d: 'Caza al alba y nunca falla un tiro.', say: 'Sabía que vendrías. El Rey me quitó el arco y lo guardó en su cofre. Con él alcanzarás lo que la mano no toca. Mamá está al este, donde hierve el caldero.' },
+  { id: 'fam1', boss: 'granlimo', n: 'Mara', rel: 'tu madre', av: { sex: 'm', cls: 'sombra', hair: 4, style: 'mono', beard: 'no', cloth: 4, plain: 1 }, d: 'Boticaria. Sabe qué cura y qué quema.', say: 'Morvo quería que destilara su veneno. En su lugar le escondí fuego: úntalo en tus flechas. Tu padre está abajo, en el Abismo. Por las noches lo oigo martillar.' },
+  { id: 'fam2', boss: 'gorrak', n: 'Bruno', rel: 'tu padre', av: { sex: 'h', cls: 'montaraz', hair: 4, style: 'mono', beard: 'corta', cloth: 0, plain: 1 }, d: 'Carpintero. Levantó media aldea.', say: 'Gorrak me obligó a construir sus rejas, pero dejé flojos los muros que importaban. Usa el mazo en las grietas. Teo está arriba, con Él. Tráelo a casa.' },
+  { id: 'fam3', boss: 'eco', n: 'Teo', rel: 'tu hermano pequeño', av: { sex: 'h', cls: 'sombra', hair: 1, style: 'corto', beard: 'no', cloth: 5, plain: 1, kid: 1 }, d: 'Siete años y ningún miedo a la oscuridad.', say: '¡No lloré! Bueno, un poco. El Eco decía tu nombre con mi voz para que te rindieras. Le dije que no te conocía. ¿Nos vamos a casa?' },
+];
+export const STORY = [
+  { t: 'Los tuyos', p: 'En Valdebrasa, tu madre Mara mezclaba remedios, tu padre Bruno tallaba la madera, tu hermana Inés cazaba al alba y el pequeño Teo te seguía a todas partes.', fam: 1 },
+  { t: 'La noche del Eco', p: 'Una noche sin luna, el monolito bajo la montaña habló con la voz de todos. Era El Eco, el Señor Oscuro. Al amanecer, tu casa estaba vacía.', foes: ['eco'] },
+  { t: 'Los carceleros', p: 'Cuatro voces de una misma sangre bastan para romper su prisión. Las repartió entre tres carceleros y se quedó con la más pequeña.', foes: ['reyoseo', 'granlimo', 'gorrak'] },
+  { t: 'Tu promesa', p: 'Bajaste tras ellos y despertaste en una celda, con una espada oxidada y una antorcha. La puerta cedió. No saldrás de aquí sin tu familia.', hero: 1 },
+];
 
 export const TOOLS = {
   antorcha: { n: 'Antorcha', d: 'Sácala y guárdala con G. Ocupa una mano: con la otra llevas un arma o el escudo (X para cambiar). Ni arcos ni armas a dos manos.' },
@@ -86,10 +108,10 @@ export const ENEMIES = {
   guardia: { n: 'Guardia vacío', rig: 'guardia', hp: 74, atk: 17, spd: 2.9, r: .45, range: 2, wind: .6, cd: 1.3, xp: 30, sight: 14 },
   acolito: { n: 'Acólito', rig: 'acolito', hp: 44, atk: 14, spd: 2.6, r: .4, range: 12, keep: 6, wind: .8, cd: 2.2, xp: 26, sight: 15, shot: 'orbe' },
 
-  reyoseo: { n: 'Rey Óseo', t: 'Señor de la Cripta', rig: 'reyoseo', boss: 1, hp: 340, atk: 17, spd: 3, r: .8, range: 2.9, wind: .6, cd: 1.1, xp: 150, sight: 60, moves: ['tajo', 'tajo', 'salto', 'invoca'], add: 'esqueleto' },
-  granlimo: { n: 'Morvo', t: 'El Gran Limo', rig: 'granlimo', boss: 1, hp: 470, atk: 19, spd: 2.9, r: 1.3, range: 2.6, wind: .5, cd: 1.2, xp: 220, sight: 60, moves: ['salto', 'rafaga', 'salto', 'invoca'], add: 'limo', shot: 'limo' },
-  gorrak: { n: 'Gorrak', t: 'Carpintero del Abismo', rig: 'gorrak', boss: 1, hp: 620, atk: 24, spd: 3.1, r: .95, range: 3, wind: .65, cd: 1.1, xp: 320, sight: 60, moves: ['tajo', 'carga', 'salto', 'rafaga'], shot: 'roca' },
-  eco: { n: 'El Eco', t: 'Voz del Monolito', rig: 'eco', boss: 1, hp: 820, atk: 24, spd: 3, r: .7, range: 13, keep: 5, wind: .7, cd: 1, xp: 600, sight: 60, moves: ['rafaga', 'telep', 'anillo', 'invoca', 'rafaga'], add: 'guardia', shot: 'orbe', shield: 1 },
+  reyoseo: { n: 'Rey Óseo', t: 'Señor de la Cripta', q: 'Tu hermana apunta bien.\nLástima que ya no tenga arco.', rig: 'reyoseo', boss: 1, hp: 340, atk: 17, spd: 3, r: .8, range: 2.9, wind: .6, cd: 1.1, xp: 150, sight: 60, moves: ['tajo', 'tajo', 'salto', 'invoca'], add: 'esqueleto' },
+  granlimo: { n: 'Morvo', t: 'El Gran Limo', q: 'Tu madre no quiere destilar para mí.\nTal vez contigo en el caldero…', rig: 'granlimo', boss: 1, hp: 470, atk: 19, spd: 2.9, r: 1.3, range: 2.6, wind: .5, cd: 1.2, xp: 220, sight: 60, moves: ['salto', 'rafaga', 'salto', 'invoca'], add: 'limo', shot: 'limo' },
+  gorrak: { n: 'Gorrak', t: 'Carpintero del Abismo', q: '¿Buscas a tu padre?\n¡Él mismo hizo las rejas!', rig: 'gorrak', boss: 1, hp: 620, atk: 24, spd: 3.1, r: .95, range: 3, wind: .65, cd: 1.1, xp: 320, sight: 60, moves: ['tajo', 'carga', 'salto', 'rafaga'], shot: 'roca' },
+  eco: { n: 'El Eco', t: 'El Señor Oscuro', q: 'Teo me prestó su voz.\nAhora quiero la tuya.', rig: 'eco', boss: 1, hp: 820, atk: 24, spd: 3, r: .7, range: 13, keep: 5, wind: .7, cd: 1, xp: 600, sight: 60, moves: ['rafaga', 'telep', 'anillo', 'invoca', 'rafaga'], add: 'guardia', shot: 'orbe', shield: 1 },
 };
 
 export const ACH = [
@@ -110,7 +132,10 @@ export const ACH = [
   ['rey', 'Larga vida al rey', 'Derrota al Rey Óseo.'],
   ['limo', 'Limpieza profunda', 'Derrota a Morvo, el Gran Limo.'],
   ['gorrak', 'Madera seca', 'Derrota a Gorrak.'],
-  ['eco', 'Silencio', 'Derrota a El Eco y termina la aventura.'],
+  ['eco', 'Silencio', 'Derrota a El Eco, el Señor Oscuro.'],
+  ['familia', 'Todos en casa', 'Rescata a tu familia del Señor Oscuro.'],
+  ['forja', 'Al rojo vivo', 'Forja tu primera pieza mejorada.'],
+  ['campo', 'Bajo techo', 'Descubre 8 campamentos.', 8],
   ['intacto', 'Intocable', 'Derrota a un jefe sin recibir daño.'],
   ['equipo', 'De punta en blanco', 'Llena los seis espacios de equipo.'],
   ['legendario', 'Leyenda viva', 'Consigue un objeto legendario.'],

@@ -20,4 +20,4 @@ export function count(id, n = 1, abs = false) {
   const a = ACH.find(a => a[0] === id); store.ach.n[id] = Math.min(a[3], abs ? Math.max(n, store.ach.n[id] || 0) : (store.ach.n[id] || 0) + n);
   if (store.ach.n[id] >= a[3]) award(id); else set('ach', store.ach);
 }
-export const newGame = av => ({ v: 2, av, lvl: 1, xp: 0, inv: ['oxidada'], gear: { arma: 'oxidada' }, tools: ['antorcha'], torch: false, hand: 'arma', flags: {}, runes: 0, pots: 2, maxPots: 5, at: 'h0', seen: [], kills: 0, time: 0, fire: false });
+export const newGame = av => ({ v: 3, av, lvl: 1, xp: 0, camps: ['h0'], inv: ['oxidada'], gear: { arma: 'oxidada' }, tools: ['antorcha'], torch: false, hand: 'arma', flags: {}, runes: 0, pots: 2, maxPots: 5, at: 'h0', seen: [], kills: 0, time: 0, fire: false });

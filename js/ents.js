@@ -23,7 +23,19 @@ export function entMesh(e, w) {
     }
     case 'hoguera':
       M(G, mat(), g => { const R = g.rng; for (let i = 0; i < 9; i++) g.rock(.2, 0x7d7680, { x: Math.cos(i / 9 * 6.28) * .62, z: Math.sin(i / 9 * 6.28) * .62, y: .08 }); for (let i = 0; i < 5; i++) g.box(.13, .85, .13, 0x5a3424, { ry: i * 1.25, rx: 1.15, y: .06 }); g.lathe([[.1, 0], [.34, .2], [.2, .6], [0, 1.05]], 6, 0xff7a22, { e: 2, j: .05, y: .1 }); g.box(.09, 1.25, .04, 0xb9c3cc, { y: .2, rz: .12 }).box(.32, .07, .07, 0x8c6a3a, { y: 1.12, rz: .12, x: -.13 }); });
+      M(G, mat(), g => { // campamento: antorchas clavadas, tienda, petate y cajón
+        const R = g.rng; for (const [x, zz] of e.posts || []) g.at(x - e.x, 0, zz - e.z, R() * 6, g => { g.limb([[0, .05], [.9, .038], [1.5, .042]], 6, 0x5a3a26, { rz: (R() - .5) * .1 }).limb([[1.38, .06], [1.5, .1], [1.66, .11], [1.7, .07]], 8, 0x4b4550).limb([[1.62, .07], [1.75, .11], [1.95, .05], [2.12, .004]], 7, 0xff8a2a, { e: 2.6, j: .02 }); for (let i = 0; i < 4; i++) g.rock(.1, 0x7d7680, { x: Math.cos(i * 1.6) * .16, z: Math.sin(i * 1.6) * .16, y: .04 }); });
+        if (e.tent) g.at(e.tent[0] - e.x, 0, e.tent[1] - e.z, e.tent[2], g => {
+          const c = [0x8a5a3a, 0x6f6f4e, 0x7a4a4a][(e.cx + e.cz) % 3], d = shade(c), H = 1.55, D = 1.0; for (const s of [-1, 1]) { g.poly([[0, H, -D], [0, H, D], [s * .98, .02, D * .96], [s * .98, .02, -D * .96]], s > 0 ? [[0, 1, 2, 3], [3, 2, 1, 0]] : [[3, 2, 1, 0], [0, 1, 2, 3]], c, { v: .05 }); g.poly([[0, H - .02, D], [s * .97, .02, D * .96], [s * .42, .02, D * 1.12]], [[0, 1, 2], [2, 1, 0]], shade(d), { v: .05 }); g.cyl(.03, .035, H + .3, 5, 0x5a3a26, { x: s * .02, z: s * D, rz: s * .04 }); }
+          g.poly([[0, H, -D], [.98, .02, -D], [-.98, .02, -D]], [[0, 1, 2], [2, 1, 0]], d); g.box(.72, .1, 1.5, 0x3f5a6b, { y: .03, z: .1, b: .04 }).limb([[-.32, .1], [.32, .1]], 8, 0xc9b48a, { rz: PI / 2, y: .16, z: -.5 }); g.tube([[0, H + .06, -D - .05, .03], [0, H + .02, 0, .035], [0, H + .06, D + .1, .03]], 5, 0x5a3a26); g.box(.3, .42, .02, 0xc0392f, { y: H - .32, x: .2, z: D + .08 });
+        }); else g.box(.62, .1, 1.3, 0x3f5a6b, { x: 1.1, y: .02, ry: .5, b: .04 });
+      });
       { const h = halo(0xff8a3a, 4.2, .5); h.position.y = .7; G.add(h); } e.circ = w.circle(e.x, e.z, .75); break;
+    case 'jaula': {
+      const L2 = 1.05; M(G, mat(), g => { g.lathe([[1.35, 0], [1.4, .12], [1.2, .22]], 10, z.trim).lathe([[1.05, .2], [1.05, .26]], 10, z.wall2); });
+      e.move = M(G, mat(), g => { for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; g.cyl(.035, .045, 2.5, 5, 0x565a66, { x: Math.cos(a) * L2, z: Math.sin(a) * L2, y: .2 }); g.at(0, 2.7, 0, -a, g => g.box(L2, .06, .06, 0x565a66, { x: L2 / 2, y: .1, rz: -.42 })); } for (const y of [.35, .9, 2.65]) g.lathe([[L2 + .03, y], [L2 + .07, y + .05], [L2 + .03, y + .1]], 12, 0x3f434e); g.box(.22, .28, .12, 0xb8862f, { x: 0, y: 1.32, z: L2 + .06, b: .03 }).ball(.12, 0x8a7bd0, { y: 3.35, e: .6, sy: 1.5 }); });
+      e.halo = halo(0xffb060, 3.6, .3); e.halo.position.y = 1.2; G.add(e.halo); e.circ = w.circle(e.x, e.z, 1.35); break;
+    }
     case 'cartel': M(G, mat(), g => g.box(.14, 1.3, .14, 0x5a3424, { rz: .05 }).box(1.05, .62, .1, 0x9a6a3c, { y: .72, z: .09, rz: -.04, j: .03 }).box(.7, .05, .03, 0x3a241a, { y: 1.1, z: .16 }).box(.55, .05, .03, 0x3a241a, { y: .97, z: .16, x: -.05 }).box(.64, .05, .03, 0x3a241a, { y: .84, z: .16 })); e.circ = w.circle(e.x, e.z, .3); break;
     case 'reja': case 'rejaJefe': {
       G.rotation.y = rot; const c = e.k === 'rejaJefe' ? 0x7a3a34 : 0x5d6470;

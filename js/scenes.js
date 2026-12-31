@@ -1,8 +1,9 @@
 // Escenas de presentación: splash con los héroes y aldea del menú principal.
 import * as THREE from 'three';
 import { Geo, makeMat, mulberry, halo, lerp, smooth, damp } from './geo.js';
-import { makeHero, pose, itemMeshGeo } from './models.js';
-import { gfx } from './gfx.js';
+import { makeHero, pose, itemMeshGeo, DEF_AVATAR } from './models.js';
+import { gfx, cardArt } from './gfx.js';
+import { FAMILY } from './data.js';
 
 const PI = Math.PI;
 const mesh = (scene, mat, fn, seed = 1, shadow = true) => { const g = new Geo(mulberry(seed)); fn(g); const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = shadow; scene.add(m); return m; };
@@ -10,11 +11,11 @@ const idle = t => ({ t, spd: 0, atk: -1, combo: 0, aim: 0, roll: -1, hurt: 0, de
 
 /* ================= SPLASH ================= */
 export const HEROES = [
-  { cls: 'enano', sex: 'h', skin: 1, hair: 2, style: 'corto', beard: 'larga', cloth: 0, helm: true, x: -3.0, z: .5, ry: .28, gear: { arma: 'martillo' }, line: 'Rompe muros antes de preguntar' },
-  { cls: 'caballero', sex: 'h', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, x: -1.6, z: -.05, ry: .14, gear: { escudo: 'hierro', arma: 'soldado' }, line: 'Ningún golpe pasa su escudo' },
-  { cls: 'runico', sex: 'h', skin: 0, hair: 4, style: 'calvo', beard: 'no', cloth: 0, helm: true, x: 0, z: .5, ry: 0, gear: {}, mask: true, line: 'Lee lo que el monolito susurra' },
-  { cls: 'montaraz', sex: 'm', skin: 0, hair: 4, style: 'largo', beard: 'no', cloth: 0, helm: true, x: 1.55, z: .1, ry: -.16, gear: { arco: 'largo' }, line: 'Sus flechas abren puertas' },
-  { cls: 'sombra', sex: 'm', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, x: 2.85, z: .6, ry: -.3, gear: { arma: 'daga' }, line: 'Conoce cada cofre oculto' },
+  { cls: 'enano', sex: 'h', skin: 1, hair: 2, style: 'corto', beard: 'larga', cloth: 0, helm: true, hood: false, x: -3.0, z: .5, ry: .28, gear: { arma: 'martillo' }, line: 'Rompe muros antes de preguntar' },
+  { cls: 'caballero', sex: 'h', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, hood: false, x: -1.6, z: -.05, ry: .14, gear: { escudo: 'hierro', arma: 'soldado' }, line: 'Ningún golpe pasa su escudo' },
+  { cls: 'runico', sex: 'h', skin: 0, hair: 4, style: 'calvo', beard: 'no', cloth: 0, helm: true, hood: true, x: 0, z: .5, ry: 0, gear: {}, mask: true, line: 'Lee lo que el monolito susurra' },
+  { cls: 'montaraz', sex: 'm', skin: 0, hair: 4, style: 'coleta', beard: 'no', cloth: 0, helm: true, hood: false, x: 1.55, z: .1, ry: -.16, gear: { arco: 'largo' }, line: 'Sus flechas abren puertas' },
+  { cls: 'sombra', sex: 'm', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, hood: false, x: 2.85, z: .6, ry: -.3, gear: { arma: 'daga' }, line: 'Conoce cada cofre oculto' },
 ];
 
 function runeShape() {
@@ -190,14 +191,21 @@ export class Home {
     this.smoke = []; for (let i = 0; i < 10; i++) { const h = halo(0xffffff, 1, .16); h.material.blending = THREE.NormalBlending; S.add(h); this.smoke.push(h); }
     this.hero = null; this.mode = 'menu'; this.pos = new THREE.Vector3(2, 14, 17); this.look = new THREE.Vector3(0, 0, -1); this.turn = 0; this.first = true;
   }
+  /** Los familiares rescatados esperan junto a la casa. */
+  setFamily(g) {
+    for (const m of this.fam || []) this.scene.remove(m.group); this.fam = FAMILY.filter(f => g?.flags[f.id]).map(f => { const i = FAMILY.indexOf(f), m = makeHero({ ...DEF_AVATAR, skin: g.av.skin, ...f.av, helm: false }); m.group.position.set([3.1, 4.3, 5.2, 2.5][i], 0, [1.7, 2.3, 1.5, 2.9][i]); m.group.rotation.y = [-.5, -.7, -.8, -.3][i]; this.scene.add(m.group); return m; });
+  }
   setHero(av, gear) {
+    if (!this.card) { // carta detrás del héroe mientras se personaliza
+      const T = new THREE.TextureLoader().load(cardArt('t', 2)); T.colorSpace = THREE.SRGBColorSpace; const K = this.card = new THREE.Group(), P = (w, h, m, z) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial(m)); q.position.z = z; K.add(q); }; P(2.1, 2.9, { color: 0x1a0f0d }, 0); P(1.94, 2.72, { map: T }, .01); K.position.set(1.2, 1.36, 2.2); K.rotation.z = -.035; this.scene.add(K);
+    }
     if (this.hero) this.scene.remove(this.hero.group);
     this.hero = makeHero(av, gear); this.hero.group.position.set(1.2, 0, 3.1); this.scene.add(this.hero.group);
   }
   update(dt) {
     const t = this.t += dt, tall = gfx.h > gfx.w;
     this.smoke.forEach((h, i) => { const k = (t * .12 + i / 10) % 1; h.position.set(3.9 + k * 2.2 + Math.sin(k * 5 + i) * .2, 5.6 + k * 4.5, -4.0 - k); h.scale.setScalar(.5 + k * 2.4); h.material.opacity = .28 * (1 - k) * smooth(k * 6); });
-    if (this.hero) { pose(this.hero, idle(t), dt); this.hero.group.rotation.y = damp(this.hero.group.rotation.y, this.mode === 'avatar' ? this.turn : .15, 8, dt); }
+    if (this.card) this.card.visible = this.mode === 'avatar'; (this.fam || []).forEach((m, i) => pose(m, idle(t + i * 1.7), dt)); if (this.hero) { pose(this.hero, idle(t), dt); this.hero.group.rotation.y = damp(this.hero.group.rotation.y, this.mode === 'avatar' ? this.turn : .15, 8, dt); }
     const P = new THREE.Vector3(), L = new THREE.Vector3(), a = Math.sin(t * .1) * .16 + .1;
     if (this.mode === 'avatar') { P.set(1.2, 1.75, 3.1 + (tall ? 5.6 : 4.4)); L.set(1.2, tall ? .15 : .92, 3.1); }
     else { const d = tall ? 21 : 18; P.set(Math.sin(a) * d + 1, tall ? 15.5 : 12.6, Math.cos(a) * d - 1); L.set(tall ? .5 : -1.5, tall ? -1.2 : .3, -1); }

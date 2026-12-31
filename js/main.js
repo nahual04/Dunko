@@ -17,13 +17,13 @@ const swap = async f => { fade.classList.add('on'); await new Promise(r => setTi
 const lookAv = () => store.avatar || store.game?.av || { ...DEF_AVATAR };
 
 function toHome() {
-  $('#screen').innerHTML = ''; if (game) { game.dispose(); game = ui.game = null; } if (room) { room.leave(); room = null; } inp.on = false; unlockPointer(); ui.hudOn(false); splash = null; home ||= new Home(); home.mode = 'menu'; home.setHero(lookAv(), store.game?.gear || { arma: 'soldado', escudo: 'hierro' }); mode = 'home'; setZone('aldea'); cutU.uCut.value = 0; showMenu();
+  $('#screen').innerHTML = ''; if (game) { game.dispose(); game = ui.game = null; } if (room) { room.leave(); room = null; } inp.on = false; unlockPointer(); ui.hudOn(false); splash = null; home ||= new Home(); home.mode = 'menu'; home.setHero(lookAv(), store.game?.gear || { arma: 'soldado', escudo: 'hierro' }); home.setFamily(store.game); mode = 'home'; setZone('aldea'); cutU.uCut.value = 0; showMenu();
 }
 const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone && typeof window.claude?.use !== 'function';
 function showMenu() { home.mode = 'menu'; ui.home({ install: installEvt ? async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; showMenu(); } : ios ? () => ui.read('En Safari toca Compartir y luego "Agregar a inicio". Dunko se abrirá a pantalla completa y también sin conexión.') : null }); }
 function avatar(next) {
-  const av = { ...DEF_AVATAR, ...lookAv() }; home.mode = 'avatar'; home.turn = .25; const show = { arma: 'oxidada', escudo: 'tabla' }; home.setHero(av, show);
-  ui.avatar(av, { label: next === 'rpg' ? 'Entrar al laberinto' : 'Guardar', change: () => home.setHero(av, show), back: () => { home.setHero(lookAv(), store.game?.gear || show); next === 'rpg' ? showMenu() : versus(); }, done: () => { store.saveAvatar(av); award('avatar'); if (next === 'rpg') { store.saveGame(newGame({ ...av })); play('rpg', { save: store.game }); } else { home.setHero(av, show); versus(); } } });
+  const av = { ...DEF_AVATAR, ...lookAv() }, show = { arma: 'oxidada', escudo: 'tabla' }, change = () => home.setHero(av, show), leave = () => { home.setHero(lookAv(), store.game?.gear || show); next === 'rpg' ? showMenu() : versus(); };
+  const choose = () => { home.mode = 'menu'; ui.heroes(av, { change, back: leave, done: edit }); }, edit = () => { home.mode = 'avatar'; home.turn = .25; change(); ui.avatar(av, { label: next === 'rpg' ? 'Entrar al laberinto' : 'Guardar', change, back: choose, done: () => { store.saveAvatar(av); award('avatar'); if (next === 'rpg') ui.story(av, () => { store.saveGame(newGame({ ...av })); play('rpg', { save: store.game }); }); else { change(); versus(); } } }); }; change(); choose();
 }
 let nBots = 3;
 function versus() { home.mode = 'menu'; ui.versus({ n: nBots, back: showMenu, avatar: () => avatar('vs'), bots: n => { nBots = n; const p = [{ id: 'yo', av: lookAv() }, ...bots(n)]; play('vs', { seed: Math.random() * 1e9 | 0, players: p, me: 'yo' }); }, create: () => online(newCode(), true), join: c => online(c, false) }); }

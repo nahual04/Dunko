@@ -106,10 +106,18 @@ export class World {
   }
   nearDoor(x, z) { const id = this.room[this.i(x, z)]; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (this.t(x + a, z + b) === FLOOR && (this.room[this.i(x + a, z + b)] !== id || this.ramp.has(this.i(x + a, z + b)))) return true; return false; }
 
+  /** Busca sitio para la tienda y tres antorchas sin estorbar el paso. */
+  campLayout(e) {
+    const y = this.ground(e.x, e.z), free = (x, z, r) => { for (let k = 0; k < 9; k++) { const a = k * PI / 4, d = k === 8 ? 0 : r, i = this.cell(x + Math.cos(a) * d, z + Math.sin(a) * d); if (this.type[i] !== FLOOR || this.ramp.has(i) || Math.abs(this.h[i] - y) > .05 || this.block.has(i)) return false; } return !this.ents.some(q => q !== e && Math.hypot(q.x - x, q.z - z) < r + 1.5) && !this.props.some(p => SOLIDP[p.k] && !p.ghost && Math.hypot(p.x - x, p.z - z) < r + SOLIDP[p.k] + .15) && !this.spawns.some(s => Math.hypot(s.x - x, s.z - z) < r + .5) && !(this.start && Math.hypot(this.start.x - x, this.start.z - z) < r + 1); };
+    let best = -1; for (let k = 0; k < 16; k++) { const a = k * PI / 8, x = e.x + Math.sin(a) * 2.6, z = e.z + Math.cos(a) * 2.6; if (!free(x, z, .85)) continue; let n = 0; for (let d = 1; d < 3; d++) for (let q = -1; q < 2; q++) if (this.type[this.cell(e.x + Math.sin(a + q * .5) * (2.6 + d * 1.6), e.z + Math.cos(a + q * .5) * (2.6 + d * 1.6))] !== FLOOR) n++; const door = this.nearDoor(Math.floor(x / CELL), Math.floor(z / CELL)) ? 6 : 0; if (n + 1 - door > best) { best = n + 1 - door; e.tent = [x, z, a + PI]; } }
+    e.posts = []; for (const [k, d] of [[1.05, 2.2], [-1.05, 2.2], [2.6, 1.9], [-2.6, 1.9], [PI, 1.8], [0, 1.8]]) { const a = (e.tent ? e.tent[2] - PI : 0) + k, x = e.x + Math.sin(a) * d, z = e.z + Math.cos(a) * d; if (e.posts.length < 3 && free(x, z, .25) && !(e.tent && Math.hypot(x - e.tent[0], z - e.tent[1]) < 1.35)) e.posts.push([x, z]); }
+    if (e.tent) { const [x, z] = e.tent; this.circle(x, z, .8); this.taken.add(this.cell(x, z)); }
+  }
+
   /* ------- construcción de mallas ------- */
   build() {
     this.spans = new Set(this.ents.filter(e => e.k === 'puenteLuz').flatMap(e => e.cells.map(([x, z]) => this.i(x, z)))); // sin barandilla donde nace un puente
-    for (const e of this.ents) if (e.k === 'hoguera') this.torches.push({ x: e.x, z: e.z, y: this.ground(e.x, e.z) + .3, bare: 1, rad: 9, pow: 2.2, fs: 1.7 });
+    for (const e of this.ents) if (e.k === 'hoguera') { this.campLayout(e); const y = this.ground(e.x, e.z); this.torches.push({ x: e.x, z: e.z, y: y + .3, bare: 1, rad: 9, pow: 2.2, fs: 1.5 }); for (const [x, z] of e.posts) this.torches.push({ x, z, y: y + 1.72, bare: 1, rad: 6, pow: 1.1, fs: .8 }); }
     const { W, H } = this, mat = this.mat = makeMat({ cut: true }), R = mulberry(this.seed + 5);
     for (const t of this.torches) { const i = this.cell(t.x, t.z); t.y ??= this.h[i] + 2.3; t.c = new THREE.Color(t.col ?? ZONES[this.zone[i] || 'azul'].torch); t.rad ??= 9; }
     this.tgrid = new Map(); for (const t of this.torches) { const cx = Math.floor(t.x / 10), cz = Math.floor(t.z / 10); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = (cx + a) + ',' + (cz + b); if (!this.tgrid.has(k)) this.tgrid.set(k, []); this.tgrid.get(k).push(t); } }
@@ -353,8 +361,13 @@ export function campaign() {
   E('hachon', 4, 74, { id: 'y4', set: 'C', pillar: 1, brief: 12 }); E('hachon', 11, 69, { id: 'y5', set: 'C' }); B('z4', ['y4', 'y5'], [8, 70], [9, 70], [8, 71], [9, 71], [8, 72], [9, 72]); E('cofre', 8, 67, { id: 'c12', loot: ['alba'], pot: 1, big: 1, prize: 'yesca' });
   E('cartel', 21, 67, { txt: 'Aquí el suelo es de mentira\nhasta que la luz lo nombra:\ncada fuego tiende un puente,\ncada puente, otra zozobra.\n\nEl último arde en la orilla\ndonde no llega la mano:\nsuelta la antorcha y dispara,\ny cruza, que dura un canto.' });
 
+  // --- pequeños campamentos: puntos de guardado repartidos por el laberinto
+  for (const [id, x, z] of [['h6', 20, 67], ['h7', 31, 81], ['h8', 43, 82], ['h9', 73, 62], ['h10', 52, 35], ['h11', 15, 37], ['h12', 57, 35]]) E('hoguera', x, z, { id, small: 1 });
+  // --- la familia, cautiva en las salas de los jefes
+  for (const [id, x, z, boss] of [['fam0', 14, 18, 'reyoseo'], ['fam1', 73, 17, 'granlimo'], ['fam2', 68, 75, 'gorrak'], ['fam3', 49, 5, 'eco']]) E('jaula', x, z, { id, boss });
+
   // --- enemigos
-  const S = (k, ...L) => L.forEach(([x, z]) => w.spawn(k, x, z)); S('murcielago', [16, 75], [9, 75], [17, 80]); S('arana', [10, 67]);
+  const S = (k, ...L) => L.forEach(([x, z]) => { if (!w.ents.some(e => e.k === 'hoguera' && e.small && Math.hypot(e.cx - x, e.cz - z) < 3)) w.spawn(k, x, z); }); S('murcielago', [16, 75], [9, 75], [17, 80]); S('arana', [10, 67]);
   S('esqueleto', [44, 52], [40, 45], [49, 39], [31, 40], [14, 44], [24, 44], [15, 37], [22, 37], [30, 30]); S('arquero', [42, 35], [21, 36], [12, 49]); S('murcielago', [47, 36], [38, 39], [18, 42], [32, 42]);
   S('arana', [20, 57], [24, 58], [21, 60], [31, 27]); S('limo', [58, 42], [66, 41], [73, 40], [70, 46], [65, 56], [73, 55]); S('acolito', [75, 47], [72, 55]); S('murcielago', [67, 55], [57, 30], [44, 64]); S('arana', [82, 40], [82, 43]);
   S('trasgo', [45, 69], [36, 68], [29, 68], [31, 69], [28, 82], [32, 84], [44, 80], [47, 82], [52, 80]); S('arquero', [32, 67], [27, 80]); S('guardia', [42, 23], [48, 23], [45, 30], [5, 42]); S('acolito', [41, 21], [48, 26]);
