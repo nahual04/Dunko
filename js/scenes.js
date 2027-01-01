@@ -30,7 +30,7 @@ export function runeGeo(g, c, e, s = 1, z = 0) {
   for (const q of [-1, 1]) { stroke(g, [[q * .5, .62, .02], [q * .84, 0, .085], [q * .5, -.62, .02]], c, o, s); stroke(g, [[q * .9, .42, .015], [q * 1.14, 0, .06], [q * .9, -.42, .015]], c, o, s); }
 }
 /** Las tres runas que guardan los jefes y abren el Santuario. */
-export const RUNES = [{ n: 'Runa del Hueso', c: 0xffc04a }, { n: 'Runa de la Ciénaga', c: 0x7fe04a }, { n: 'Runa de la Fragua', c: 0xff6a2a }];
+export const RUNES = [{ n: 'Runa del Hueso', c: 0xffc04a }, { n: 'Runa de la Ciénaga', c: 0x7fe04a }, { n: 'Runa de la Fragua', c: 0xff4a1c }];
 export function keyRune(g, i, e, s = 1, z = 0) {
   const c = RUNES[i].c, o = { z, e, v: 0 }, fill = L => g.slab(L.map(q => [q[0] * s, q[1] * s]), .08, c, o);
   if (i === 0) { stroke(g, [[-.62, -.36, .09], [-.86, .6, .07], [-.36, .1, .09], [0, .92, .07], [.36, .1, .09], [.86, .6, .07], [.62, -.36, .09]], c, o, s, true); fill([[-.66, -.86], [.66, -.86], [.7, -.64], [-.7, -.64]]); }
@@ -40,7 +40,7 @@ export function keyRune(g, i, e, s = 1, z = 0) {
 
 export class Splash {
   constructor() {
-    const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0x3a3850); S.fog = new THREE.Fog(0x3f3c58, 9, 38);
+    const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0x3a3850); S.fog = new THREE.Fog(0x3f3c58, 14, 46);
     this.cam = new THREE.PerspectiveCamera(42, 1, .1, 80); this.t = 0;
     const mat = makeMat(), R = mulberry(11);
     S.add(new THREE.HemisphereLight(0x8f86c8, 0x3a3038, 1.35));
@@ -57,39 +57,38 @@ export class Splash {
       for (let i = 0; i < 70; i++) { const x = (R() - .5) * 11, z = 1 + (R() - .5) * 4; for (let k = 0; k < 3; k++) g.cyl(0, .025, .16 + R() * .2, 3, 0x7d8a3a, { x: x + k * .05, z, rz: (R() - .5) * .8, rx: (R() - .5) * .8 }); }
       for (const s of [-1, 1]) for (let i = 0; i < 4; i++) g.rock(.7 + R() * .5, 0x2b2734, { x: s * (4.6 + R() * 1.6), z: 3.2 + R(), y: .1, sy: .8 });
     });
-    // torres en ruina a los lados
-    const tower = (g, x, z, s, H, c) => {
-      for (let y = 0, r = 0; y < H; r++) {
-        const h = .62 + R() * .3; let a = R() * .4;
-        for (let i = 0; i < 9; i++) { const A = a + i / 9 * PI * 2; if (y > H - 1.6 && R() < .45) continue; g.box(1.32, h - .03, .8, c, { x: x + Math.cos(A) * 1.65 * s, z: z + Math.sin(A) * 1.65 * s, y, ry: -A + PI / 2, b: .08, bb: .05, j: .07, v: .13 }); }
-        g.cyl(1.4 * s, 1.4 * s, h, 9, 0x2b2738, { x, z, y }); y += h;
-      }
-      g.box(4.2 * s, .7, 4.2 * s, 0x8f83b0, { x, z, y: H, b: .12, bb: .3, j: .15 });
-    };
-    mesh(S, mat, g => { tower(g, -5.1, -1.2, 1, 9.5, 0x77708a); tower(g, 5.1, -1.2, 1, 9.8, 0x77708a); }, 4);
-    mesh(S, mat, g => { for (const [x, z, h] of [[-8, -10, 9], [8.5, -11, 10], [-4.4, -15, 7.5], [4.8, -17, 8.5], [-13, -18, 13], [13, -18, 12], [0, -22, 6]]) tower(g, x, z, 1.15, h, 0x6d6788); }, 9, false);
-    // puentes colgantes rotos y velas
-    mesh(S, mat, g => {
-      for (const s of [-1, 1]) {
-        for (let i = 0; i < 8; i++) { const k = i / 7, x = s * (3.7 - k * 2.0), y = 5.0 - Math.sin(k * 1.9) * .75 + k * .12; g.box(.3, .11, 1.0 - R() * .2, [0x8a5230, 0x7a4526, 0x9a6238][i % 3], { x, y, z: -.6, rz: s * (.55 - k * .75), rx: (R() - .5) * .25, j: .04 }); g.box(.34, .035, .035, 0x3a2a22, { x, y: y + .5, z: -.15, rz: s * (.5 - k * .75) }); if (i % 2) g.box(.05, .55, .05, 0x6b3f22, { x, y, z: -.15 }); }
-        for (let i = 0; i < 5; i++) { const h = .12 + R() * .2, x = s * (3.55 + (i % 3) * .2), z = .35 + (i > 2) * .22; g.cyl(.05, .06, h, 6, 0xe8cf9a, { x, z, y: 5.12 }).cyl(0, .04, .15, 5, 0xffc04a, { x, z, y: 5.14 + h, e: 4 }); }
-        g.box(1.4, .25, 1.6, 0x6d667f, { x: s * 3.8, y: 4.88, z: -.1, b: .06, bb: .08, j: .05 });
-      }
-    }, 5);
-    for (const s of [-1, 1]) { const l = new THREE.PointLight(0xffb04a, 12, 5); l.position.set(s * 3.4, 5.6, .7); S.add(l); const h = halo(0xffa840, 2.2, .5); h.position.set(s * 3.7, 5.42, .45); S.add(h); }
-    // monolito flotante
-    const M = this.mono = new THREE.Group(); M.position.set(0, 6.3, -1.6); S.add(M);
-    mesh(M, mat, g => {
-      const j = .16, c = 0x5d5673;
-      g.lathe([[.2, -2.6], [.8, -1.9], [1.2, -.7], [1.18, .6], [1.02, 1.7], [.55, 2.35], [.2, 2.45]], 8, c, { j, sz: .7, v: .1 });
-      g.lathe([[.15, -1.9], [.75, -1.3], [.85, -.2], [.5, .25], [.1, .3]], 7, 0x6d6684, { x: .3, z: .45, j, v: .1 }); g.lathe([[.1, -1.2], [.5, -.8], [.5, .5], [.2, 1]], 6, 0x514a68, { x: -.85, z: .1, j });
-      g.lathe([[.1, -.8], [.45, -.5], [.4, .5], [.1, .9]], 6, 0x7a7296, { x: .95, y: .5, j });
-    }, 21);
-    mesh(M, mat, g => runeGeo(g, 0xc9bcff, 3.2, .78, 0), 2, false).position.set(0, 1.0, .93);
-    const h = halo(0x8f7bff, 6.5, .55); h.position.set(0, 1.0, 1.1); M.add(h); this.h1 = h;
-    // las tres runas del juego, cada una en su piedra
-    this.keys = RUNES.map((r, i) => { const K = new THREE.Group(); S.add(K); mesh(K, mat, g => g.lathe([[.12, -.95], [.5, -.68], [.66, -.1], [.6, .42], [.3, .82], [.1, .86]], 7, 0x4a4462, { j: .07, sz: .5, v: .1 }), 50 + i); mesh(K, mat, g => keyRune(g, i, .55, .42), 2, false).position.set(0, -.03, .4); const q = halo(r.c, 2.1, .3); q.position.z = .5; K.add(q); K.userData.h = q; return K; });
-    this.bits = []; for (let i = 0; i < 16; i++) { const a = R() * 6, m = mesh(S, mat, g => g.rock(.06 + R() * .16, 0x5d5673), i + 30); m.position.set(Math.cos(a) * (1.3 + R()), 2.9 + R() * 5.6, -1.5 + Math.sin(a) * .8); m.userData = { y: m.position.y, p: R() * 6 }; this.bits.push(m); }
+    // la entrada del calabozo: peñasco, fachada de sillares, arco y túnel
+    const AY = 4.9, AR = 2.15, WZ = -2.6, CL = [0x565070, 0x4b4663, 0x625b7c, 0x443f5a], ST = [0x8a829c, 0x7a728e, 0x968da6, 0x6f6883];
+    mesh(S, mat, g => { // peñasco
+      g.box(44, 9, 1, 0x2f2b3e, { z: WZ - 3.4, x: -24.3 }).box(44, 9, 1, 0x2f2b3e, { z: WZ - 3.4, x: 24.3 }).box(6, 3, 1, 0x2f2b3e, { z: WZ - 2, y: 7.4 });
+      for (let i = 0; i < 210; i++) { const x = (R() - .5) * 38, top = 10.6 + Math.sin(x * .55 + 1) * 1.1 - Math.abs(x) * .05, y = R() * top, r = 1.1 + R() * 1.3; if (Math.abs(x) < 4.6 + r * .5 && y < 8.9 + r * .4) continue; g.rock(r, CL[i % 4], { x, y, z: WZ - 1.3 - R() * .9 + Math.abs(x) * .03, sy: 1.1 + R() * .5, sz: .8 }); }
+      for (let x = -18; x <= 18; x += 1.5) { const r = 1.2 + R() * .8; g.rock(r, CL[Math.round(R() * 3)], { x: x + R(), y: 10.2 + Math.sin(x * .55 + 1) * 1.1 - Math.abs(x) * .05, z: WZ - 1.8, sy: 1.2 }); }
+      for (let i = 0; i < 22; i++) { const x = (i - 10.5) * 1.7 + R(), y = 10.9 + Math.sin(x * .55 + 1) * 1.1 - Math.abs(x) * .05, h = 1.6 + R() * 1.6; for (let k = 0; k < 3; k++) g.lathe([[(.85 - k * .22) * h * .4, 0], [0, h * .5]], 6, [0x2d4038, 0x35493c, 0x273830][i % 3], { x, z: WZ - 2.6 - R(), y: y + k * h * .24, j: .05, ry: R() * 3 }); }
+    }, 4);
+    mesh(S, mat, g => { // fachada
+      for (let r = 0, y = 0; y < 9; r++, y += .82) for (let x = -4.5 + (r % 2) * .6; x < 4.6; x += 1.2) { const cy = y + .4, d = cy > AY ? Math.hypot(Math.max(0, Math.abs(x) - .3), cy - AY) : Math.abs(x) - .3; if (d < AR + .15 || y > 8 && R() < .4) continue; g.box(1.17, .79, .9, ST[Math.floor(R() * 4)], { x, y, z: WZ - .15 + R() * .12, b: .07, bb: .05, j: .05, v: .12 }); }
+      // jambas y dovelas
+      for (const q of [-1, 1]) for (let y = 0, i = 0; y < AY - .1; y += .7, i++) g.box(i % 2 ? .95 : 1.15, .67, 1.2, [0xa89db4, 0x988da6][i % 2], { x: q * (AR + .42), y, z: WZ + .25, b: .08, bb: .06, j: .04, v: .1 });
+      for (let i = 0; i < 13; i++) { const t = (i + .5) / 13 * PI; if ([2, 6, 10].includes(i)) continue; g.at(Math.cos(t) * (AR + .45), AY + Math.sin(t) * (AR + .45), WZ + .25, 0, g => g.box(.66, .95, 1.2, [0xa89db4, 0x988da6, 0xb3a8be][i % 3], { b: .07, bb: .06, j: .04, v: .1, c: 1 }), 1, 0, t - PI / 2); }
+      // pilares con cabeza de piedra y cornisa
+      for (const q of [-1, 1]) { g.box(1.15, .5, 1.5, 0x8f85a0, { x: q * 3.75, z: WZ + .5, b: .1 }); for (let i = 0; i < 6; i++) g.box(.8, .92, 1.05, ST[(i * 2 + 1) % 4], { x: q * 3.75, y: .5 + i * .95, z: WZ + .5, b: .08, bb: .08, j: .05, v: .1 }); g.box(1.2, .4, 1.5, 0xa89db4, { x: q * 3.75, y: 6.2, z: WZ + .5, b: .1, bb: .1 }); g.lathe([[.5, 0], [.55, .3], [.3, .55], [.34, .7]], 8, 0x3b3540, { x: q * 3.75, y: 6.6, z: WZ + .5 }); }
+      // hiedra y raíces
+      for (let i = 0; i < 16; i++) { const q = i % 2 ? 1 : -1, x = q * (1.5 + R() * 3), y0 = 8.9, L = 1 + R() * (Math.abs(x) > 3 ? 3 : .8); g.tube([[x, y0, WZ + .5, .05], [x + (R() - .5) * .3, y0 - L * .5, WZ + .52, .045], [x + (R() - .5) * .4, y0 - L, WZ + .5, .01]], 4, 0x3d5236); for (let k = 0; k < 5; k++) g.rock(.1 + R() * .08, [0x4d6b3c, 0x5c7a42][k % 2], { x: x + (R() - .5) * .3, y: y0 - L * k / 5, z: WZ + .58, sz: .5 }); }
+      // escalones
+      for (let i = 0; i < 3; i++) g.box(5.6 - i * .5, .16, .9, [0x8f85a0, 0x9a90aa, 0x857b97][i], { y: i * .15, z: WZ + 1.75 - i * .5, b: .05, j: .03 });
+    }, 9);
+    mesh(S, mat, g => { // túnel y rastrillo alzado
+      for (let k = 0; k < 6; k++) { const z = WZ - 1 - k * 1.5, c = [0x6a5f80, 0x5c5272, 0x4d4563, 0x3f3855, 0x332d48, 0x28233a][k], y = .3 - k * .28; g.box(5, .5, 1.6, c, { y: y - .5, z, j: .03 }); for (const q of [-1, 1]) for (let r = 0; r < 7; r++) g.box(.9, .78, 1.45, c, { x: q * (AR + .4), y: y + r * .8, z, b: .06, j: .06, v: .1 }); for (let i = 0; i < 9; i++) { const t = (i + .5) / 9 * PI; g.at(Math.cos(t) * (AR + .35), AY + Math.sin(t) * (AR + .35), z, 0, g => g.box(.95, .8, 1.45, c, { b: .05, j: .05, v: .1, c: 1 }), 1, 0, t - PI / 2); } }
+      g.box(9, 11, .3, 0x120e1e, { y: -2, z: WZ - 10 });
+      for (let i = -4; i < 5; i++) { const x = i * .46, h = Math.sqrt(Math.max(0, AR * AR - x * x)); g.box(.1, h + .1, .1, 0x2b2733, { x, y: AY + .1, z: WZ - .35 }).cyl(.07, 0, .32, 4, 0x3a3544, { x, y: AY - .2, z: WZ - .35 }); } g.box(AR * 2, .12, .12, 0x2b2733, { y: AY + .5, z: WZ - .3 });
+    }, 12);
+    const deep = this.deep = halo(0x9a7bff, 5.5, .6); deep.position.set(0, 3.1, WZ - 7); S.add(deep); const mist = this.mist = halo(0x8f7bff, 7, .22); mist.position.set(0, 1.2, WZ + .6); S.add(mist); this.rl.position.set(0, 3.4, WZ - 3);
+    // fuego en los pilares
+    this.fires = [-1, 1].map(q => { const f = mesh(S, mat, g => { g.lathe([[.1, 0], [.34, .22], [.2, .62], [0, 1.1]], 6, 0xffa030, { e: 2.6, j: .05 }); g.lathe([[.05, 0], [.18, .16], [.1, .4], [0, .7]], 5, 0xffe08a, { e: 3, z: .2 }); }, 3, false); f.position.set(q * 3.75, 7.15, WZ + .5); const l = new THREE.PointLight(0xffa04a, 26, 8); l.position.set(q * 3.5, 7.3, WZ + 1.9); S.add(l); const h = halo(0xffa840, 3.4, .45); h.position.set(q * 3.75, 7.6, WZ + .9); S.add(h); return { f, l }; });
+    // las tres runas, talladas en las claves del arco
+    this.keys = RUNES.map((r, i) => { const t = PI * (1 - (4 * i + 2.5) / 13), K = new THREE.Group(), d = AR + .68 + (i === 1 ? .12 : 0); K.position.set(Math.cos(t) * d, AY + Math.sin(t) * d, WZ + .45); S.add(K); mesh(K, mat, g => { g.at(0, 0, 0, 0, g => g.box(1.34, 1.5, 1.3, 0xb3a8be, { b: .12, bb: .1, j: .03, v: .06, c: 1 }).box(1.04, 1.2, .12, 0x3a3450, { z: .64, b: .08, c: 1 }), 1, 0, t - PI / 2); }, 50 + i); mesh(K, mat, g => keyRune(g, i, .5, .5), 2, false).position.set(0, 0, .76); const q = halo(r.c, 2.4, .3); q.position.z = .95; K.add(q); K.userData.h = q; return K; });
+    // brasas que salen del túnel
+    this.bits = []; for (let i = 0; i < 18; i++) { const m = mesh(S, mat, g => g.ball(.025 + R() * .03, i % 3 ? 0xb79cff : 0xffb060, { d: 1, e: 2 }), i + 30, false); m.userData = { x: (R() - .5) * 3.6, p: R() * 8, v: .25 + R() * .3 }; this.bits.push(m); }
     // héroes
     this.h = HEROES.map(h => { const m = makeHero(h, h.gear); m.group.position.set(h.x * 1.12, 0, h.z + 1); m.group.rotation.y = h.ry; S.add(m.group); m.group.scale.setScalar(h.cls === 'runico' ? 1.62 : h.cls === 'caballero' ? 1.45 : h.cls === 'sombra' ? 1.2 : 1.36); return m; });
     const st = this.staff = new THREE.Mesh(itemMeshGeo('baston'), mat); st.castShadow = true; st.position.set(.84, 1.35, 1.95); st.scale.setScalar(1.66); S.add(st);
@@ -100,9 +99,10 @@ export class Splash {
   /** focus: -1 = plano general, 0..4 = héroe */
   update(dt, focus) {
     const t = this.t += dt;
-    this.mono.position.y = (gfx.h > gfx.w ? 6.3 : 5.75) + Math.sin(t * .7) * .16; this.mono.rotation.y = Math.sin(t * .3) * .12; this.h1.material.opacity = .5 + Math.sin(t * 2) * .1; this.rl.intensity = 20 + Math.sin(t * 2) * 5;
-    const up = gfx.h > gfx.w; this.keys.forEach((K, i) => { K.visible = focus < 0; K.position.set((i - 1) * (up ? 1.62 : 2.1), (i === 1 ? (up ? 9.95 : 8.8) : up ? 9.2 : 7.75) + Math.sin(t * .9 + i * 2) * .09, -1); K.rotation.set(0, Math.sin(t * .6 + i * 1.7) * .22, 0); K.scale.setScalar(up ? .95 : .78); K.userData.h.material.opacity = .28 + Math.sin(t * 2.2 + i * 2.1) * .1; });
-    for (const b of this.bits) { b.position.y = b.userData.y + Math.sin(t * .8 + b.userData.p) * .18; b.rotation.y += dt * .4; }
+    this.deep.material.opacity = .55 + Math.sin(t * 1.3) * .12; this.mist.material.opacity = focus < 0 ? .2 + Math.sin(t * .7) * .05 : .1; this.rl.intensity = 24 + Math.sin(t * 1.3) * 7;
+    this.fires.forEach(({ f, l }, i) => { const q = t + i * 3.1; f.scale.set(1 + Math.sin(q * 11) * .08, 1 + Math.sin(q * 8.3) * .14, 1); l.intensity = 26 + Math.sin(q * 9) * 3 + Math.sin(q * 23) * 2; });
+    this.keys.forEach((K, i) => { K.userData.h.material.opacity = .3 + Math.sin(t * 1.8 - i * .9) * .14; });
+    for (const b of this.bits) { const u = b.userData, k = (t * u.v * .25 + u.p) % 1; b.position.set(u.x + Math.sin(t + u.p * 9) * .25, .6 + k * 5, -2.6 - 2 + k * 4); b.scale.setScalar(Math.sin(k * PI)); }
     this.fire.scale.set(1 + Math.sin(t * 13) * .08, 1 + Math.sin(t * 9) * .15, 1); this.fire.rotation.y += dt * 2;
     this.h.forEach((m, i) => {
       m.group.visible = focus < 0 || focus === i; const s = idle(t + i * 1.3), cls = HEROES[i].cls;
@@ -115,7 +115,7 @@ export class Splash {
     });
     this.staff.visible = this.fire.visible = this.flame.visible = focus < 0 || focus === 2;
     const P = new THREE.Vector3(), L = new THREE.Vector3(), tall = gfx.h > gfx.w;
-    if (focus < 0) { const z = tall ? 15.2 * Math.max(1, .53 * gfx.h / gfx.w) : 15; P.set(Math.sin(t * .25) * .5, tall ? 2.3 : 2.1, z); L.set(0, tall ? 4.15 : 4.95, 0); }
+    if (focus < 0) { const z = tall ? 16.2 * Math.max(1, .53 * gfx.h / gfx.w) : 15; P.set(Math.sin(t * .25) * .5, tall ? 2.3 : 2.1, z); L.set(0, tall ? 3.9 : 4.3, 0); }
     else { const h = HEROES[focus], hx = h.x * (tall ? .74 : 1.12), y = h.cls === 'enano' ? 1.4 : h.cls === 'runico' ? 2.3 : h.cls === 'sombra' ? 1.6 : 1.85; P.set(hx + Math.sin(h.ry) * 3 + (tall ? 0 : .5), y + .1, h.z + 1 + (tall ? 5.2 : 4.2)); L.set(hx + (tall ? 0 : 1.1), y - (tall ? .5 : 0), h.z + 1); }
     const k = this.first ? 999 : focus < 0 ? 2.2 : 5; this.first = false;
     this.pos.lerp(P, 1 - Math.exp(-k * dt)); this.look.lerp(L, 1 - Math.exp(-k * dt));
