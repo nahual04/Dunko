@@ -11,11 +11,11 @@ const idle = t => ({ t, spd: 0, atk: -1, combo: 0, aim: 0, roll: -1, hurt: 0, de
 
 /* ================= SPLASH ================= */
 export const HEROES = [
-  { cls: 'enano', sex: 'h', skin: 1, hair: 2, style: 'corto', beard: 'larga', cloth: 0, helm: true, hood: false, x: -3.0, z: .5, ry: .28, gear: { arma: 'martillo' }, line: 'Rompe muros antes de preguntar' },
-  { cls: 'caballero', sex: 'h', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, hood: false, x: -1.6, z: -.05, ry: .14, gear: { escudo: 'hierro', arma: 'soldado' }, line: 'Ningún golpe pasa su escudo' },
-  { cls: 'runico', sex: 'h', skin: 0, hair: 4, style: 'calvo', beard: 'no', cloth: 0, helm: true, hood: true, x: 0, z: .5, ry: 0, gear: {}, mask: true, line: 'Lee lo que el monolito susurra' },
-  { cls: 'montaraz', sex: 'm', skin: 0, hair: 4, style: 'coleta', beard: 'no', cloth: 0, helm: true, hood: false, x: 1.55, z: .1, ry: -.16, gear: { arco: 'largo' }, line: 'Sus flechas abren puertas' },
-  { cls: 'sombra', sex: 'm', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, hood: false, x: 2.85, z: .6, ry: -.3, gear: { arma: 'daga' }, line: 'Conoce cada cofre oculto' },
+  { cls: 'enano', sex: 'h', skin: 1, hair: 2, style: 'corto', beard: 'larga', cloth: 0, helm: true, hood: false, x: -3.0, z: .5, ry: .28, gear: { arma: 'martillo' }, line: 'Primero derriba el muro,\nluego pregunta si es duro' },
+  { cls: 'caballero', sex: 'h', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, hood: false, x: -1.6, z: -.05, ry: .14, gear: { escudo: 'hierro', arma: 'soldado' }, line: 'Detrás de su escudo fuerte\npasa de largo la muerte' },
+  { cls: 'runico', sex: 'h', skin: 0, hair: 4, style: 'calvo', beard: 'no', cloth: 0, helm: true, hood: true, x: 0, z: .5, ry: 0, gear: {}, mask: true, line: 'Lee la runa dormida\ny la despierta encendida' },
+  { cls: 'montaraz', sex: 'm', skin: 0, hair: 4, style: 'coleta', beard: 'no', cloth: 0, helm: true, hood: false, x: 1.55, z: .1, ry: -.16, gear: { arco: 'largo' }, line: 'Su flecha sale en silencio\ny abre puertas a lo lejos' },
+  { cls: 'sombra', sex: 'm', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, hood: false, x: 2.85, z: .6, ry: -.3, gear: { arma: 'daga' }, line: 'Donde otros ven solo piedra,\nella un cofre entre la hiedra' },
 ];
 
 function runeShape() {
@@ -157,9 +157,9 @@ export class Home {
   constructor() {
     const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0xcfe0ea); S.fog = new THREE.Fog(0xd6dcd8, 34, 80);
     this.cam = new THREE.PerspectiveCamera(40, 1, .5, 120); this.t = 0;
-    const mat = makeMat(), R = mulberry(23);
-    S.add(new THREE.HemisphereLight(0xe8efff, 0x9a7a58, 1.75));
-    const sun = new THREE.DirectionalLight(0xffdca4, 3.4); sun.position.set(-14, 20, -5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    const mat = this.mat = makeMat(), R = mulberry(23);
+    S.add(this.hemi = new THREE.HemisphereLight(0xe8efff, 0x9a7a58, 1.75));
+    const sun = this.sun = new THREE.DirectionalLight(0xffdca4, 3.4); sun.position.set(-14, 20, -5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 60 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; S.add(sun);
     // terreno: tierra en el centro, hierba alrededor
     mesh(S, mat, g => {
@@ -187,7 +187,7 @@ export class Home {
       for (let i = 0; i < 60; i++) { const a = R() * 6.3, d = 6.5 + R() * 8, x = Math.cos(a) * d, z = Math.sin(a) * d; for (let k = 0; k < 5; k++) g.cyl(0, .06, .3 + R() * .35, 3, [0x8fa044, 0x6f8f3a][k % 2], { x: x + (R() - .5) * .4, z: z + (R() - .5) * .4, rz: (R() - .5), rx: (R() - .5) }); }
       g.at(-1, 0, -1.7, .1, g => { g.box(1.3, .09, .4, 0x9a5a34, { y: .42 }); for (const s of [-1, 1]) g.box(.1, .42, .34, 0x7a3a28, { x: s * .5 }); });
     }, 8);
-    const ax = new THREE.Mesh(itemMeshGeo('hacha'), mat); ax.position.set(.62, 1.1, 1.2); ax.rotation.set(0, 0, -2.3); ax.castShadow = true; S.add(ax);
+    const ax = this.ax = new THREE.Mesh(itemMeshGeo('hacha'), mat); ax.position.set(.62, 1.1, 1.2); ax.rotation.set(0, 0, -2.3); ax.castShadow = true; S.add(ax);
     this.smoke = []; for (let i = 0; i < 10; i++) { const h = halo(0xffffff, 1, .16); h.material.blending = THREE.NormalBlending; S.add(h); this.smoke.push(h); }
     this.hero = null; this.mode = 'menu'; this.pos = new THREE.Vector3(2, 14, 17); this.look = new THREE.Vector3(0, 0, -1); this.turn = 0; this.first = true;
   }

@@ -73,11 +73,16 @@ export const FAMILY = [
   { id: 'fam2', boss: 'gorrak', n: 'Bruno', rel: 'tu padre', av: { sex: 'h', cls: 'montaraz', hair: 4, style: 'mono', beard: 'corta', cloth: 0, plain: 1 }, d: 'Carpintero. Levantó media aldea.', say: 'Gorrak me obligó a construir sus rejas, pero dejé flojos los muros que importaban. Usa el mazo en las grietas. Teo está arriba, con Él. Tráelo a casa.' },
   { id: 'fam3', boss: 'eco', n: 'Teo', rel: 'tu hermano pequeño', av: { sex: 'h', cls: 'sombra', hair: 1, style: 'corto', beard: 'no', cloth: 5, plain: 1, kid: 1 }, d: 'Siete años y ningún miedo a la oscuridad.', say: '¡No lloré! Bueno, un poco. El Eco decía tu nombre con mi voz para que te rindieras. Le dije que no te conocía. ¿Nos vamos a casa?' },
 ];
+/* Intro en verso: cuartetas de octosílabos con rima en los pares. Las escenas están en intro.js. */
 export const STORY = [
-  { t: 'Los tuyos', p: 'En Valdebrasa, tu madre Mara mezclaba remedios, tu padre Bruno tallaba la madera, tu hermana Inés cazaba al alba y el pequeño Teo te seguía a todas partes.', fam: 1 },
-  { t: 'La noche del Eco', p: 'Una noche sin luna, el monolito bajo la montaña habló con la voz de todos. Era El Eco, el Señor Oscuro. Al amanecer, tu casa estaba vacía.', foes: ['eco'] },
-  { t: 'Los carceleros', p: 'Cuatro voces de una misma sangre bastan para romper su prisión. Las repartió entre tres carceleros y se quedó con la más pequeña.', foes: ['reyoseo', 'granlimo', 'gorrak'] },
-  { t: 'Tu promesa', p: 'Bajaste tras ellos y despertaste en una celda, con una espada oxidada y una antorcha. La puerta cedió. No saldrás de aquí sin tu familia.', hero: 1 },
+  ['En Valdebrasa, tu aldea,', 'cantaba el fuego en la casa;', 'tu padre labraba cedro,', 'tu madre hervía sus plantas.'],
+  ['Inés cazaba en el alba', 'y Teo, siempre a tu espalda,', 'con una espada de palo', 'juraba guardar tu casa.'],
+  ['Mas una noche sin luna', 'la piedra habló bajo el monte:', 'El Eco, Señor Oscuro,', 'que roba voces y nombres.'],
+  ['Apagó todas las lumbres,', 'y entró sin romper la puerta;', 'cuando quisiste gritarles,', 'tu casa estaba desierta.'],
+  ['Cuatro voces de una sangre', 'pueden abrir su prisión:', 'tres repartió entre sus monstruos', 'y la más niña guardó.'],
+  ['El Rey de huesos a Inés,', 'Morvo a tu madre en su charca,', 'Gorrak encierra a tu padre', 'y El Eco a Teo en su jaula.'],
+  ['Bajaste solo a buscarlos,', 'caíste en la celda fría;', 'quedó una espada oxidada,', 'quedó una antorcha encendida.'],
+  ['Ponte de pie, que te esperan', 'cuatro voces, una casa.', 'Nadie apaga las antorchas', 'mientras tú guardes la llama.'],
 ];
 
 export const TOOLS = {

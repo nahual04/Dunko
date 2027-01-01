@@ -162,13 +162,13 @@ export const cutU = { uCam: { value: new THREE.Vector3() }, uTgt: { value: new T
 /** chr: personajes, con sombra fría, luces cálidas, contorno iluminado y textura de pincel. */
 export function makeMat({ cut = false, side = THREE.FrontSide, chr = false } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side });
-  const u = m.userData.u = { uGlow: { value: new THREE.Color(0, 0, 0) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uFade: { value: 1 } };
+  const u = m.userData.u = { uGlow: { value: new THREE.Color(0, 0, 0) }, uFlash: { value: new THREE.Color(0, 0, 0) }, uFade: { value: 1 }, uEm: { value: 1 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, cut ? cutU : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 glow; varying vec3 vGlow; varying vec3 vWp;' + (chr ? ' varying vec3 vOp;' : ''))
       .replace('#include <project_vertex>', '#include <project_vertex>\nvGlow = glow * 8.; vWp = (modelMatrix * vec4(transformed,1.)).xyz;' + (chr ? ' vOp = position;' : ''));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vGlow; varying vec3 vWp; uniform vec3 uGlow; uniform vec3 uFlash; uniform float uFade;
+varying vec3 vGlow; varying vec3 vWp; uniform vec3 uGlow; uniform vec3 uFlash; uniform float uFade; uniform float uEm;
 ${chr ? `varying vec3 vOp;
 float h31(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float brush(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }` : ''}
@@ -182,9 +182,9 @@ ${cut ? `if(uCut>.5 && vWp.y>uTgt.y+.25){ vec3 ax=uTgt+vec3(0.,1.,0.)-uCam; floa
 vec3 wUp=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); float upK=dot(normal,wUp)*.5+.5; float bz=brush(vOp*vec3(24.,9.,24.))*.6+brush(vOp*vec3(60.,26.,60.))*.4;
 diffuseColor.rgb*=mix(vec3(.60,.60,.78),vec3(1.12,1.07,.98),smoothstep(.12,.85,upK+(bz-.5)*.3))*(.86+.28*bz);
 float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); totalEmissiveRadiance+=rim*(diffuseColor.rgb*.8+.02)*uGlow*(.5+upK);
-` : '') + 'totalEmissiveRadiance += vGlow + diffuseColor.rgb*uGlow + uFlash;');
+` : '') + 'totalEmissiveRadiance += vGlow*uEm + diffuseColor.rgb*uGlow + uFlash;');
   };
-  m.customProgramCacheKey = () => 'dk' + cut + side + chr;
+  m.customProgramCacheKey = () => 'dk2' + cut + side + chr;
   return m;
 }
 

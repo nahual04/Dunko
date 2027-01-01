@@ -2,6 +2,7 @@
 import { initGfx, draw, gfx } from './gfx.js';
 import { cutU } from './geo.js';
 import { Splash, Home, HEROES } from './scenes.js';
+import { Intro } from './intro.js';
 import { Game } from './game.js';
 import { ui, $ } from './ui.js';
 import { store, onAchievement, newGame, award } from './save.js';
@@ -23,7 +24,15 @@ const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone 
 function showMenu() { home.mode = 'menu'; ui.home({ install: installEvt ? async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; showMenu(); } : ios ? () => ui.read('En Safari toca Compartir y luego "Agregar a inicio". Dunko se abrirá a pantalla completa y también sin conexión.') : null }); }
 function avatar(next) {
   const av = { ...DEF_AVATAR, ...lookAv() }, show = { arma: 'oxidada', escudo: 'tabla' }, change = () => home.setHero(av, show), leave = () => { home.setHero(lookAv(), store.game?.gear || show); next === 'rpg' ? showMenu() : versus(); };
-  const choose = () => { home.mode = 'menu'; ui.heroes(av, { change, back: leave, done: edit }); }, edit = () => { home.mode = 'avatar'; home.turn = .25; change(); ui.avatar(av, { label: next === 'rpg' ? 'Entrar al laberinto' : 'Guardar', change, back: choose, done: () => { store.saveAvatar(av); award('avatar'); if (next === 'rpg') ui.story(av, () => { store.saveGame(newGame({ ...av })); play('rpg', { save: store.game }); }); else { change(); versus(); } } }); }; change(); choose();
+  const choose = () => { home.mode = 'menu'; ui.heroes(av, { change, back: leave, done: edit }); }, edit = () => { home.mode = 'avatar'; home.turn = .25; change(); ui.avatar(av, { label: next === 'rpg' ? 'Entrar al laberinto' : 'Guardar', change, back: choose, done: () => { store.saveAvatar(av); award('avatar'); if (next === 'rpg') intro(av, () => { store.saveGame(newGame({ ...av })); play('rpg', { save: store.game }); }); else { change(); versus(); } } }); }; change(); choose();
+}
+let film = null;
+/** Intro en verso. Se ve al empezar una aventura y se puede repetir desde la partida. */
+function intro(av, done) {
+  const from = mode, cut = cutU.uCut.value; mode = 'load'; inp.on = false; unlockPointer(); swap(() => {
+    home ||= new Home(); const el = document.createElement('div'); el.className = 'cine'; if (from !== 'game') $('#screen').innerHTML = ''; document.body.append(el); document.body.classList.add('film'); cutU.uCut.value = 0;
+    film = new Intro(av, home, el, () => { film.dispose(); film = null; el.remove(); document.body.classList.remove('film'); cutU.uCut.value = cut; mode = from; if (from === 'game') { setZone(game.zoneNow); clearInput(); game.paused = true; } last = performance.now(); done(); }); mode = 'film'; last = performance.now();
+  });
 }
 let nBots = 3;
 function versus() { home.mode = 'menu'; ui.versus({ n: nBots, back: showMenu, avatar: () => avatar('vs'), bots: n => { nBots = n; const p = [{ id: 'yo', av: lookAv() }, ...bots(n)]; play('vs', { seed: Math.random() * 1e9 | 0, players: p, me: 'yo' }); }, create: () => online(newCode(), true), join: c => online(c, false) }); }
@@ -48,12 +57,13 @@ async function online(code, host) {
 }
 
 function play(kind, o) { mode = 'load'; swap(() => { $('#screen').innerHTML = ''; ui.hudOn(true); game = ui.game = new Game(kind, ui, o); mode = 'game'; clearInput(); inp.on = true; cutU.uCut.value = 1; last = performance.now(); if (kind === 'vs') ui.banner('Versus', `${o.players.length} jugadores, un solo final`); else if (!o.save.time) ui.toast(inp.touch ? 'Palanca a la izquierda, botones a la derecha' : 'Haz clic para girar la cámara con el ratón. Controles en Pausa (P)'); }); }
-ui.act = { home: () => swap(toHome), cont: () => play('rpg', { save: store.game }), avatar, versus };
+ui.act = { home: () => swap(toHome), cont: () => play('rpg', { save: store.game }), avatar, versus, intro };
 
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.max(.001, Math.min(.05, (now - last) / 1000 || .016)); last = now; poll(dt);
-  if (mode === 'splash') { fT += dt; if (focus >= 0 && fT > 1.9) { fT = 0; focus = focus + 1 >= HEROES.length ? -1 : focus + 1; ui.splash(focus); } splash.update(dt, focus); shiftX += ((focus < 0 && gfx.w > gfx.h ? -.17 : 0) - shiftX) * Math.min(1, dt * 2.5); draw(splash.scene, splash.cam, { fov: 42, shift: [shiftX, 0] }); }
+  if (mode === 'splash') { fT += dt; if (focus >= 0 && fT > 2.9) { fT = 0; focus = focus + 1 >= HEROES.length ? -1 : focus + 1; ui.splash(focus); } splash.update(dt, focus); shiftX += ((focus < 0 && gfx.w > gfx.h ? -.17 : 0) - shiftX) * Math.min(1, dt * 2.5); draw(splash.scene, splash.cam, { fov: 42, shift: [shiftX, 0] }); }
   else if (mode === 'home') { home.update(dt); const tall = gfx.h > gfx.w; draw(home.scene, home.cam, { fov: 40, shift: home.mode === 'avatar' ? (tall ? [0, .14] : [-.17, 0]) : [0, 0] }); }
+  else if (mode === 'film' && film) { film.step(dt); if (film) draw(film.scene, film.cam, { fov: 40, shift: [0, gfx.h > gfx.w ? .12 : .07] }); }
   else if (mode === 'game' && game) {
     if (!ui.isOpen) { if (take('pause')) ui.open('pause'); else if (take('inv')) ui.open('inv'); else if (take('map')) ui.open('map'); }
     game.update(dt); if (game) { cutU.uCam.value.copy(game.cam.position); cutU.uTgt.value.copy(game.me.pos); draw(game.scene, game.cam, { fov: 50 }); adapt(dt); }
@@ -63,9 +73,12 @@ function frame(now) {
 let shiftX = 0; let slow = 0, warm = 0; function adapt(dt) { warm += dt; if (warm < 4 || document.hidden || window.__noAdapt) return; slow = dt > .036 ? slow + dt : Math.max(0, slow - dt * 1.5); if (slow > 3.5) { slow = 0; warm = 0; const n = { alta: 'media', media: 'baja' }[gfx.quality]; if (n) { store.opt.q = n; store.saveOpt(); import('./gfx.js').then(m => m.setQuality(n)); ui.toast('Calidad gráfica ajustada a ' + n); } } }
 
 addEventListener('keydown', e => { if (ui.isOpen && (e.code === 'Escape' || (ui.game && ['KeyI', 'KeyM', 'KeyP', 'Tab'].includes(e.code))) && ui.dismiss && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); ui.close(); } }, true);
-document.addEventListener('visibilitychange', () => { if (document.hidden && game && !game.vs) { game.persist(); if (!ui.isOpen && game.me.alive) ui.open('pause'); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'game' && game && !game.vs) { game.persist(); if (!ui.isOpen && game.me.alive) ui.open('pause'); } });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (mode === 'home' && $('.home')) showMenu(); });
-for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlock, { capture: true });
+for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, unlock, { capture: true });
+// Sonido de interfaz: cualquier botón hace clic; el ratón roza cartas y botones.
+document.addEventListener('click', e => { if (e.target.closest?.('button') && !e.target.closest('#pad,.skip2')) sfx('ui', .8); });
+document.addEventListener('pointerover', e => { const b = e.pointerType === 'mouse' && e.target.closest?.('.btn,.dk'); if (b && !b.contains(e.relatedTarget)) sfx('tick'); });
 let dragX = null; $('#cv').addEventListener('pointerdown', e => { if (mode === 'home') dragX = e.clientX; }); addEventListener('pointermove', e => { if (dragX !== null && home) { home.turn += (e.clientX - dragX) * .012; dragX = e.clientX; } }); addEventListener('pointerup', () => { dragX = null; });
 
 async function boot() {
@@ -74,7 +87,7 @@ async function boot() {
   const lead = () => { if (mode !== 'splash') return; if (focus >= 0) { focus = -1; fT = 0; ui.splash(-1); return; } mode = 'load'; sfx('ui'); swap(toHome); };
   splash = new Splash(); mode = 'splash'; focus = 0; const el = ui.splash(0); el.onclick = lead; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') lead(); }; last = performance.now(); requestAnimationFrame(frame); $('#boot').classList.add('off'); setTimeout(() => $('#boot').remove(), 600);
 }
-window.__dunko = { get game() { return game; }, get mode() { return mode; }, inp, store };
+window.__dunko = { get game() { return game; }, get mode() { return mode; }, get film() { return film; }, inp, store };
 boot();
 // Fuera de un artefacto registra el service worker para jugar sin conexión.
 if ('serviceWorker' in navigator && typeof window.claude?.use !== 'function' && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

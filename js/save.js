@@ -5,7 +5,7 @@ const set = (k, v) => { try { localStorage.setItem('dunko.' + k, JSON.stringify(
 
 export const store = {
   game: get('game', null), avatar: get('avatar', null),
-  opt: { q: matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', vol: .7, music: .5, sens: 1, shake: true, cam: 'hombro', ...get('opt', {}) },
+  opt: { q: matchMedia('(pointer: coarse)').matches ? 'media' : 'alta', vol: .7, music: .5, voz: true, sens: 1, shake: true, cam: 'hombro', ...get('opt', {}) },
   ach: get('ach', { got: {}, n: {} }), vs: get('vs', { wins: 0, kills: 0, games: 0 }),
   saveGame(g) { this.game = g; set('game', g); }, saveAvatar(a) { this.avatar = a; set('avatar', a); },
   saveOpt() { set('opt', this.opt); }, saveVs() { set('vs', this.vs); },
