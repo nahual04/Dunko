@@ -1,6 +1,6 @@
 // Sonido sintetizado con WebAudio: nada se descarga. Efectos con distancia y paneo, eco por zona, ambiente vivo y música generativa.
 import { store } from './save.js';
-let ac, master, bus, musG, ambG, wet, noise, brown, loops, O, PR = 1, next = 0, zone = 'aldea', step = 0, duck = 1;
+let ac, master, bus, musG, ambG, wet, noise, brown, loops, O, PR = 1, next = 0, zone = 'aldea', duck = 1;
 const now = () => ac.currentTime, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), pick = L => L[Math.floor(Math.random() * L.length)];
 
 /** Monta el grafo sobre un contexto. También sirve con uno fuera de línea para medir los efectos. */
@@ -24,7 +24,7 @@ export function unlock() {
 export function volumes() { if (!ac) return; const t = now(), o = store.opt; bus.gain.setTargetAtTime(o.vol * 1.7, t, .05); ambG.gain.setTargetAtTime(o.vol * .9, t, .05); musG.gain.setTargetAtTime(o.music * .2 * duck, t, .15); }
 /** Baja la música mientras habla el narrador. */
 export function ducking(on) { duck = on ? .45 : 1; volumes(); }
-export function setZone(z) { zone = z; if (ac) { wet.gain.setTargetAtTime(z === 'aldea' || z === 'cuento' ? .06 : z === 'morado' || z === 'jefe' || z === 'noche' ? .5 : .32, now(), .4); } }
+export function setZone(z) { zone = z; if (ac) { wet.gain.setTargetAtTime(z === 'aldea' || z === 'cuento' ? .06 : z === 'morado' || z === 'jefe' || z === 'noche' || z === 'vacio' || z === 'osario' ? .5 : .32, now(), .4); } }
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 /* ---------- piezas ---------- */
@@ -62,6 +62,7 @@ const FX = {
   chest: () => { for (let i = 0; i < 7; i++) wood(180 + i * 22, .16, i * .05); metal(900, .3, .14); chord([523, 659, 784, 1047, 1319], .5, 'triangle', .27, .09); },
   item: () => { hiss(2600, 1, .05, .16); chord([660, 990], .18, 'triangle', .3, .07); }, coin: () => { metal(1500, .3, .2); metal(1900, .35, .2, .07); },
   equip: a => { if (a === 'arma' || a === 'escudo') { hiss(3000, 2, .22, .3, 0, 'bandpass', 6200, .1); metal(1150, .6, .2, .12); } else if (a === 'arco') { FX.draw(); } else if (a === 'amuleto') { metal(1700, .8, .16); chord([880, 1320], .5, 'sine', .14, .06); } else { hiss(900, .8, .16, .35); hiss(5000, 3, .1, .16, .08); metal(520, .3, .14, .12); } },
+  bell: () => { [.5, 1, 1.19, 1.5, 2, 2.66, 3.9].forEach((k, i) => tone(392 * k, 392 * k * .998, [4.2, 3.4, 2.4, 1.8, 1.4, .9, .5][i], 'sine', [.3, .42, .2, .14, .2, .12, .08][i])); hiss(3200, 2, .05, .3); }, portal: () => { hiss(300, 2, 1.3, .5, 0, 'bandpass', 2200, .5); chord([220, 330, 440, 660], 1.4, 'sine', .16, .09); },
   crystal: () => { chord([1047, 1568, 2093, 2637], 1.1, 'sine', .22, .05); metal(1400, .9, .08); }, wrong: () => chord([196, 147], .34, 'sawtooth', .16, .15),
   gate: () => { for (let i = 0; i < 11; i++) { metal(rnd(260, 420), .1, .12, i * .085); hiss(800, 2, .05, .2, i * .085); } hiss(130, 1.2, 1, .7, 0, 'lowpass', 90, .1); thud(58, 1, .98, .4); },
   cage: () => { metal(310, 1.2, .32); metal(470, .9, .2, .07); hiss(1800, 1, .1, .35); thud(70, .8); }, chain: () => { for (let i = 0; i < 7; i++) metal(rnd(1300, 2400), .09, .08, i * rnd(.05, .09)); },
@@ -92,27 +93,88 @@ export function sfx(n, o = {}) {
 }
 export const SOUNDS = Object.keys(FX);
 
+/* ---------- narrador ---------- */
+let tape;
+/** Reproduce un verso grabado. Devuelve { stop } o null si no se puede oír. */
+export async function narrate(R, key, done) {
+  if (!ac || !R.LINES[key]) return null;
+  try { tape ||= ac.decodeAudioData(Uint8Array.from(atob(R.MP3), c => c.charCodeAt(0)).buffer); const b = await tape; if (ac.state !== 'running') return null;
+    const [t, d, v] = R.LINES[key], s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = store.opt.vol * 1.5; s.connect(g).connect(master); s.start(0, t, d); const q = setTimeout(done, v * 1000);
+    return { stop() { clearTimeout(q); g.gain.setTargetAtTime(0, now(), .04); s.stop(now() + .25); } };
+  } catch { tape = null; return null; }
+}
+export const forgetTape = () => { tape = null; };
+
 /* ---------- ambiente ---------- */
 const amb = { fire: 0, heart: 0, on: 0 }; let nextAmb = 0, nextHeart = 0;
 /** fire: cercanía del fuego 0..1; heart: 0..1 cuando queda poca vida. */
 export function ambient(o) { Object.assign(amb, o); }
-const LIFE = { aldea: ['bird', 'bird', 'gust'], cuento: ['bird', 'bird'], azul: ['drip', 'drip', 'gust', 'chain'], piedra: ['drip', 'creak', 'gust'], rojo: ['chain', 'creak', 'gust', 'drip'], verde: ['bubble', 'bubble', 'drip'], madera: ['creak', 'creak', 'gust', 'chain'], morado: ['whisper', 'whisper', 'gust'], noche: ['gust', 'whisper'], jefe: [] };
+const LIFE = { aldea: ['bird', 'bird', 'gust'], cuento: ['bird', 'bird'], azul: ['drip', 'drip', 'gust', 'chain'], piedra: ['drip', 'creak', 'gust'], rojo: ['chain', 'creak', 'gust', 'drip'], verde: ['bubble', 'bubble', 'drip'], madera: ['creak', 'creak', 'gust', 'chain'], morado: ['whisper', 'whisper', 'gust'], noche: ['gust', 'whisper'], jefe: [], osario: ['creak', 'gust', 'whisper', 'drip'], pantano: ['bubble', 'bubble', 'bubble', 'drip'], fragua: ['chain', 'creak', 'gust'], vacio: ['whisper', 'gust', 'whisper'] };
 function tick() {
-  if (!ac || ac.state !== 'running') return; const t = now(), W = { aldea: .25, cuento: .2, noche: 1, madera: .8, morado: .6, jefe: .5 }[zone] ?? .4, set = (l, v) => l.g.gain.setTargetAtTime(v, t, .35);
-  set(loops.wind, W * (.55 + .45 * Math.sin(t * .31))); loops.wind.flt.frequency.setTargetAtTime(330 + 150 * Math.sin(t * .23), t, .5); set(loops.fire, amb.fire * .9); set(loops.deep, zone === 'rojo' || zone === 'jefe' ? .9 : zone === 'aldea' || zone === 'cuento' ? 0 : .35);
+  if (!ac || ac.state !== 'running') return; const t = now(), W = { aldea: .25, cuento: .2, noche: 1, madera: .8, morado: .6, jefe: .5, vacio: 1, fragua: .2 }[zone] ?? .4, set = (l, v) => l.g.gain.setTargetAtTime(v, t, .35);
+  set(loops.wind, W * (.55 + .45 * Math.sin(t * .31))); loops.wind.flt.frequency.setTargetAtTime(330 + 150 * Math.sin(t * .23), t, .5); set(loops.fire, amb.fire * .9); set(loops.deep, zone === 'rojo' || zone === 'jefe' || zone === 'fragua' ? .9 : zone === 'aldea' || zone === 'cuento' ? 0 : .35);
   if (store.opt.vol) { if (amb.fire > .05 && Math.random() < amb.fire * .55) { O = ambG; hiss(rnd(1500, 4500), 5, .018, .5 * amb.fire, rnd(.1)); O = null; } if (t > nextAmb) { nextAmb = t + rnd(3.5, 9); const L = LIFE[zone]; if (L?.length) sfx(pick(L), { v: rnd(.25, .6), pan: rnd(-.9, .9) }); } if (amb.heart > 0 && t > nextHeart) { nextHeart = t + 1.15 - amb.heart * .4; sfx('heart', .35 + amb.heart * .4); } }
   music();
 }
 
-// Música generativa: arpegio lento con bajo; el modo depende de la zona.
-const SC = { cuento: [174, [0, 2, 4, 7, 9, 12], 2.8], noche: [104, [0, 1, 3, 6, 7, 12], 1.7], aldea: [196, [0, 2, 4, 7, 9, 12], 3.2], azul: [147, [0, 2, 3, 7, 8, 12], 2.4], piedra: [131, [0, 3, 5, 7, 10], 2], rojo: [139, [0, 1, 5, 7, 8, 12], 2.6], verde: [156, [0, 2, 3, 6, 7, 11], 2.6], madera: [123, [0, 3, 5, 6, 10, 12], 2.6], morado: [117, [0, 1, 4, 7, 8, 11], 2.6], jefe: [110, [0, 1, 3, 7, 8, 12], 7] };
-function music() {
-  if (!store.opt.music) return; if (next < ac.currentTime) next = ac.currentTime + .1;
-  while (next < ac.currentTime + .4) {
-    const [b, s, r] = SC[zone] || SC.azul, w = next - ac.currentTime, n = (k, o = 1) => b * o * 2 ** (s[k % s.length] / 12);
-    if (step % 8 === 0) { tone(b / 2, b / 2, 4.2, 'triangle', .5, w, musG, .5); tone(n(3, .5), n(3, .5), 4, 'sine', .3, w, musG, .8); }
-    if (zone === 'jefe') { tone(step % 2 ? 60 : 85, 35, .16, 'sine', .9, w, musG); if (step % 4 === 2) tone(n(step % 5), n(step % 5) * .99, .3, 'sawtooth', .22, w, musG); }
-    if (Math.random() < .62) { const k = Math.floor(Math.random() * s.length); tone(n(k, 2), n(k, 2), 1.5, 'triangle', .28, w, musG, .02); }
-    step++; next += 1 / r;
-  }
+/* ---------- música medieval ---------- */
+// Piezas propias en modos antiguos: laúd, flauta dulce, zanfona de bordón y tambor de marco.
+// Cada frase usa grados del modo (0 = final; 7 = octava); '-' alarga, '.' calla; cada paso es una corchea.
+const MODE = { dorico: [0, 2, 3, 5, 7, 9, 10], mixo: [0, 2, 4, 5, 7, 9, 10], eolico: [0, 2, 3, 5, 7, 8, 10], frigio: [0, 1, 3, 5, 7, 8, 10], jonico: [0, 2, 4, 5, 7, 9, 11] };
+const P = L => L.map(q => q.trim().split(/\s+/));
+const TUNES = {
+  aldea: { f: 196, m: 'mixo', r: 5.4, n: 6, drum: 'X..x.x', lute: [0, 2, 4, 2, 4, 2], ph: P(['4 - 4 5 4 3 | 2 - 3 4 - - | 4 - 5 6 5 4 | 3 2 1 2 - -', '4 - 4 5 4 3 | 2 - 3 4 - 2 | 3 2 1 2 1 -1 | 0 - - 0 - -', '7 - 7 6 5 6 | 7 6 5 4 - - | 5 - 4 3 4 5 | 4 3 2 1 - -', '7 - 7 6 5 6 | 4 5 6 4 - 2 | 3 2 1 2 1 -1 | 0 - - 0 - -']), bass: [0, 0, 3, 4] },
+  cuento: { f: 220, m: 'dorico', r: 3.5, n: 6, drum: '', lute: [0, 4, 7, 9, 7, 4], ph: P(['4 - - 3 2 1 | 2 - 3 4 - - | 6 - 5 4 - 3 | 4 - - - - .', '4 - - 3 2 1 | 2 - 1 0 - -1 | 0 - 1 2 - 1 | 0 - - - - .', '7 - 6 7 8 - | 6 - 5 4 - - | 5 4 3 4 2 - | 1 - - - - .']), bass: [0, 2, 6, 0] },
+  noche: { f: 147, m: 'frigio', r: 2.2, n: 6, drum: 'x.....', dr: .6, lute: [0, -9, 4, -9, 7, -9], ph: P(['0 - - 1 - - | 0 - - - - . | 2 - 1 0 - -1 | 0 - - - - .', '4 - - 5 - 4 | 3 - 1 2 - - | 1 - - 0 - - | . . . . . .']), bass: [0, 1, 6, 0] },
+  azul: { f: 147, m: 'dorico', r: 3.5, n: 6, drum: '', dr: .5, lute: [0, 4, 7, 4, 9, 7], ph: P(['0 - 2 4 - 3 | 2 - 1 2 - - | 4 - 5 6 - 4 | 5 4 3 4 - -', '7 - 6 4 - 5 | 3 - 4 2 - - | 1 - 2 3 2 1 | 0 - - - - .', '. . . 4 5 6 | 7 - - 6 - - | 4 - 2 3 - 1 | 0 - - - - .']), bass: [0, 6, 3, 0] },
+  piedra: { f: 165, m: 'eolico', r: 3.1, n: 6, drum: 'X...x.', lute: [0, 4, 7, -9, 4, -9], ph: P(['4 - 4 3 - 2 | 3 - 2 1 - - | 2 - 3 4 - 2 | 1 - - 0 - -', '7 - 6 5 - 4 | 5 - 4 3 - - | 4 3 2 1 - 2 | 0 - - - - .']), bass: [0, 5, 6, 0] },
+  rojo: { f: 131, m: 'frigio', r: 3.4, n: 6, drum: 'X..X..', dr: .6, lute: [0, 4, 7, 4, 7, 4], ph: P(['0 1 0 -1 - 0 | 1 - 2 1 - - | 3 2 1 2 - 1 | 0 - - - - .', '4 5 4 3 - 4 | 2 - 3 1 - - | 2 1 0 -1 - 1 | 0 - - - - .']), bass: [0, 1, 0, 6] },
+  verde: { f: 156, m: 'dorico', r: 4.4, n: 5, drum: 'x....', lute: [0, 4, 7, 2, 4], ph: P(['4 3 2 - 4 | 5 4 3 - - | 2 1 0 - 2 | 1 - - - .', '7 6 5 - 7 | 6 5 4 - - | 3 2 1 2 1 | 0 - - - .']), bass: [0, 3, 6, 0] },
+  madera: { f: 147, m: 'dorico', r: 5, n: 6, drum: 'X.xX.x', lute: [0, -9, 4, 7, -9, 4], ph: P(['0 - 1 2 - 3 | 4 - 4 3 - 2 | 3 - 3 2 - 1 | 2 - - 1 - -', '4 - 5 6 - 5 | 4 - 3 2 - - | 3 2 1 2 1 -1 | 0 - - 0 - .']), bass: [0, 0, 6, 0] },
+  morado: { f: 139, m: 'frigio', r: 2.6, n: 7, drum: '', dr: .8, lute: [0, 4, 7, 8, 7, 4, -9], ph: P(['4 - - 5 - 4 - | 3 - - 1 - - . | 2 - 3 1 - 0 - | 0 - - - - . .', '7 - - 8 - 7 5 | 4 - - - - - . | 5 - 4 3 - 1 - | 0 - - - - . .']), bass: [0, 1, 5, 0] },
+  osario: { f: 110, m: 'eolico', r: 2.5, n: 6, drum: 'X.....', dr: .8, bell: 1, lute: [0, -9, 4, 7, -9, 4], ph: P(['0 - - 0 - 1 | 2 - 1 2 - - | 3 - 2 1 - -1 | 0 - - - - .', '4 - - 4 - 3 | 5 - 4 2 - - | 1 - 2 0 - -1 | 0 - - - - .', '7 - - 6 - 5 | 4 - - 2 - - | 3 - 1 2 - 1 | 0 - - - - .']), bass: [0, 5, 3, 0] },
+  pantano: { f: 139, m: 'mixo', r: 4.1, n: 5, drum: 'X..x.', lute: [0, 4, -9, 6, 4], ph: P(['0 2 4 3 2 | 3 - 1 - . | 0 2 4 6 5 | 4 - - - .', '7 6 4 5 3 | 4 2 3 1 - | 2 0 1 -1 - | 0 - - - .']), bass: [0, 6, 0, 3] },
+  fragua: { f: 123, m: 'dorico', r: 5.6, n: 4, drum: 'X.Xx', anvil: 1, dr: .6, lute: [0, 4, 0, 7], ph: P(['0 - 0 1 | 2 - 1 2 | 3 2 1 2 | 0 - - .', '4 - 4 5 | 6 - 5 4 | 3 4 3 1 | 2 - - .', '7 6 4 6 | 5 4 2 4 | 3 2 1 -1 | 0 - - .']), bass: [0, 2, 3, 0] },
+  vacio: { f: 165, m: 'frigio', r: 2, n: 6, drum: '', dr: 1, bell: 1, lute: [0, 7, 4, 11, 8, -9], ph: P(['7 - - - 8 - | 7 - - 5 - - | 4 - - - - - | . . . . . .', '4 - - 5 - 3 | 1 - - - - - | 0 - - - - - | . . . . . .']), bass: [0, 1, 0, 5] },
+  jefe: { f: 147, m: 'frigio', r: 7.4, n: 6, drum: 'XxxXx.', dr: 1, war: 1, lute: [0, 0, 7, 0, 4, 0], ph: P(['0 - 1 0 - -1 | 0 - 2 1 - 0 | 3 - 2 1 2 1 | 0 - 0 0 - -', '4 - 5 4 - 3 | 4 - 6 5 - 4 | 5 4 3 4 3 1 | 2 - 2 2 - -', '7 - 7 8 - 7 | 5 - 7 4 - 5 | 3 4 3 1 2 1 | 0 - 0 0 - -']), bass: [0, 1, 5, 0] },
+};
+const strings = new Map();
+/** Cuerda pulsada (Karplus-Strong): una muestra por nota, guardada para no recalcular. */
+function lute(f, v, w, t = 1.8) {
+  const k = Math.round(f * 2); let b = strings.get(k); if (!b || b.sampleRate !== ac.sampleRate) { const sr = ac.sampleRate, n = sr * t | 0, N = Math.max(2, Math.round(sr / f)); b = ac.createBuffer(1, n, sr); const d = b.getChannelData(0); let y = 0; for (let i = 0; i < N; i++) { y += ((Math.random() * 2 - 1) - y) * .55; d[i] = y; } const c = .5, g = Math.min(.9985, .9965 + f / 2e5); for (let i = N; i < n; i++) d[i] = (d[i - N] * c + d[i - N + 1] * (1 - c)) * g; for (let i = 0; i < n; i++) d[i] *= 1.7 * Math.min(1, (n - i) / 3000); if (strings.size > 90) strings.clear(); strings.set(k, b); }
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(musG); s.start(now() + w);
 }
+/** Flauta dulce: fundamental limpia, soplo al atacar y vibrato que llega tarde. */
+function flute(f, d, v, w) {
+  const n = now() + w, g = ac.createGain(), vb = ac.createOscillator(), vg = ac.createGain(); vb.frequency.value = 5.2; vg.gain.setValueAtTime(0, n); vg.gain.linearRampToValueAtTime(d > .5 ? f * .009 : 0, n + Math.min(d, .7)); vb.connect(vg); vb.start(n); vb.stop(n + d + .1);
+  g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .045); g.gain.setValueAtTime(v * .85, n + Math.max(.05, d - .05)); g.gain.linearRampToValueAtTime(0, n + d + .05); g.connect(musG);
+  for (const [k, a, ty] of [[1, 1, 'sine'], [2, .16, 'sine'], [3, .1, 'triangle']]) { const o = ac.createOscillator(), q = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f * k * .985, n); o.frequency.linearRampToValueAtTime(f * k, n + .05); vg.connect(o.frequency); q.gain.value = a; o.connect(q).connect(g); o.start(n); o.stop(n + d + .1); }
+  O = musG; const p = PR; PR = 1; hiss(f * 2.5, 1.5, .09, v * .5, w); PR = p; O = null;
+}
+/** Zanfona: dos cuerdas en quinta frotadas por la rueda. */
+function drone(f, d, v, w) {
+  const n = now() + w, g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = f * 5; lp.Q.value = 1.4; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + d * .25); g.gain.setValueAtTime(v, n + d * .8); g.gain.linearRampToValueAtTime(0, n + d * 1.15); lp.connect(g).connect(musG);
+  for (const [k, a] of [[1, .6], [1.004, .5], [1.5, .34], [2.003, .2]]) { const o = ac.createOscillator(), q = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f * k; q.gain.value = a; o.connect(q).connect(lp); o.start(n); o.stop(n + d * 1.2); }
+}
+function frame(hard, w, war) { const p = PR; PR = 1; O = musG; tone(hard ? 92 : 150, hard ? 52 : 110, hard ? .32 : .12, 'sine', hard ? 1.1 : .4, w, musG); hiss(hard ? 420 : 1500, .8, hard ? .07 : .04, hard ? .4 : .2, w); if (war && hard) tone(58, 40, .5, 'sine', .8, w, musG); PR = p; O = null; }
+let song = null, bar = 0, pos = 0;
+function music() {
+  if (!store.opt.music) return; const T = TUNES[zone] || TUNES.azul; if (song !== T) { song = T; bar = pos = 0; next = Math.max(next, now() + .5); } if (next < now()) next = now() + .1;
+  while (next < now() + .5) { beat(T, next - now()); next += 1 / T.r; }
+}
+// Forma: cada frase suena dos veces; una vuelta la canta la flauta, otra el laúd solo, con un compás de respiro.
+const seqs = new Map();
+function beat(T, w) {
+  let S = seqs.get(T); if (!S) { S = T.ph.map(p => p.filter(q => q !== '|')); seqs.set(T, S); }
+  const M = MODE[T.m], hz = (k, o = 1) => T.f * o * 2 ** ((M[((k % 7) + 7) % 7] + 12 * Math.floor(k / 7)) / 12), s = 1 / T.r, L = S[Math.floor(bar / 2) % S.length], turn = Math.floor(bar / (S.length * 2)) % 3, i = pos % T.n, b = Math.floor(pos / T.n) % 4, root = T.bass[b], rest = pos >= L.length;
+  if (T.dr !== undefined ? pos % (T.n * 2) === 0 : pos === 0) drone(T.f / 2, (T.dr !== undefined ? T.n * 2 : L.length) * s, .1 + (T.dr || 0) * .12, w);
+  if (i === 0) lute(hz(root, .5), .55, w);
+  const k = T.lute[i]; if (i && k > -9) lute(hz(k >= 7 ? root + k : root + k), (.2 + Math.random() * .07) * (rest ? .7 : 1), w + Math.random() * .012);
+  const d = T.drum[i % (T.drum.length || 1)]; if (d === 'X' || d === 'x') frame(d === 'X', w, T.war);
+  if (T.anvil && i === 2 && b % 2) { O = musG; metal(1250, .5, .12, w); O = null; } if (T.bell && pos === 0) [1, 2.01, 2.76, 4.1].forEach((q, j) => tone(T.f * q, T.f * q * .998, 4.5 / (1 + j * .6), 'sine', .2 / (1 + j), w, musG));
+  if (!rest && !isNaN(L[pos])) { let n = 1; while (L[pos + n] === '-') n++; const g = +L[pos]; if (turn !== 1 || T.war) { flute(hz(g, 2), n * s * .94, T.war ? .3 : .24, w); if (T.war) lute(hz(g), .5, w); } else { lute(hz(g, 2), .5, w); if (n > 2) lute(hz(g + 2, 2), .2, w + .05); } }
+  if (++pos >= L.length + (bar % 2 ? T.n : 0)) { pos = 0; bar++; }
+}
+export const songs = Object.keys(TUNES);
+/** Para medir las piezas fuera de línea. */
+export function renderSong(z, secs) { const T = TUNES[z]; bar = pos = 0; for (let t = .05; t < secs; t += 1 / T.r) beat(T, t); }

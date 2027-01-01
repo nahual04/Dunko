@@ -1,7 +1,7 @@
 // Guarda todo el juego para jugar sin conexión. Sube VERSION al publicar cambios.
-const VERSION = 'dunko-4';
+const VERSION = 'dunko-5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './css/style.css',
-  ...['main', 'gfx', 'geo', 'data', 'models', 'scenes', 'intro', 'world', 'ents', 'game', 'ui', 'icons', 'input', 'audio', 'save', 'net'].map(f => `./js/${f}.js`),
+  ...['main', 'gfx', 'geo', 'data', 'models', 'scenes', 'intro', 'world', 'ents', 'game', 'ui', 'icons', 'input', 'audio', 'narrador', 'save', 'net'].map(f => `./js/${f}.js`),
   './vendor/three.module.min.js', './vendor/three.core.min.js', './vendor/peerjs.min.js',
   ...['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass', 'MaskPass', 'Pass'].map(f => `./vendor/pp/postprocessing/${f}.js`),
   ...['CopyShader', 'LuminosityHighPassShader', 'OutputShader'].map(f => `./vendor/pp/shaders/${f}.js`),

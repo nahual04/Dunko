@@ -111,12 +111,12 @@ function headgear(g, k, c, trim, e = 0) {
       if (k === 'cuernos') for (const s of [-1, 1]) g.tube([[s * .22, .12, 0, .07], [s * .34, .15, .01, .062], [s * .43, .25, .03, .044], [s * .45, .38, .05, .02], [s * .43, .46, .06, .004]], 7, 0xe2d9c0); break;
     case 'corona':
       g.limb([[.075, .222, .232], [.085, .24, .25], [.17, .245, .255], [.18, .225, .235]], 14, c); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + PI / 2; g.at(Math.cos(a) * .235, .17, Math.sin(a) * .245, 0, g => g.cyl(.004, .045, i ? .11 : .17, 4, c).ball(.018, trim, { y: i ? .11 : .17, e: .6 })); } g.ball(.032, trim, { z: .255, y: .125, e: .8, d: 1 }); break;
-    case 'mitra': // tocado rúnico: rostro a la vista
-      g.limb([[-.27, .225, .21, 0, -.05], [-.1, .255, .25, 0, -.04], [.06, .26, .268, 0, -.02], [.2, .235, .24, 0, -.02], [.42, .17, .15, 0, -.03], [.55, .05, .04, 0, -.04]], 12, c, { skip: open(0, 2), open: true });
-      g.limb([[.045, .266, .275, 0, -.015], [.06, .276, .287, 0, -.015], [.12, .272, .28, 0, -.015], [.135, .25, .26, 0, -.015]], 12, trim).slab([[0, .42], [-.055, .28], [0, .14], [.055, .28]], .03, trim, { z: .215, rx: -.22 }).ball(.035, 0x8fd0ff, { y: .285, z: .215, e: 1.6, d: 1 });
+    case 'mitra': // tocado rúnico, tan alto como cualquier yelmo: rostro a la vista
+      g.limb([[-.27, .225, .21, 0, -.05], [-.1, .255, .25, 0, -.04], [.06, .26, .268, 0, -.02], [.17, .225, .235, 0, -.02], [.26, .14, .155, 0, -.025], [.325, .03, .035, 0, -.03]], 12, c, { skip: open(0, 2), open: true });
+      g.limb([[.045, .266, .275, 0, -.015], [.06, .276, .287, 0, -.015], [.12, .272, .28, 0, -.015], [.135, .25, .26, 0, -.015]], 12, trim).slab([[0, .1], [-.045, .02], [0, -.06], [.045, .02]], .03, trim, { y: .155, z: .235, rx: -.28 }).ball(.03, 0x8fd0ff, { y: .165, z: .262, e: 1.6, d: 1 }).tube([[0, .24, .18, .014], [0, .335, 0, .018], [0, .25, -.19, .014]], 5, trim);
       for (const s of [-1, 1]) g.tube([[s * .2, .02, .12, .035, .012], [s * .21, -.2, .14, .035, .012], [s * .19, -.42, .16, .04, .012]], 4, trim); break;
-    case 'mitrac':
-      g.limb([[-.22, .23, .24], [0, .265, .27], [.2, .245, .25], [.46, .16, .16], [.56, .04]], 8, c); g.box(.1, .5, .04, 0x1a1822, { y: -.22, z: .25 }).box(.3, .06, .04, 0x1a1822, { y: .03, z: .255 }); for (const s of [-1, 1]) g.box(.06, .035, .03, 0xdff2ff, { x: s * .085, y: .042, z: .27, e: 1.6 }); break;
+    case 'mitrac': // casco cerrado, a la altura de un yelmo
+      g.limb([[-.22, .22, .23], [0, .262, .27], [.15, .24, .25], [.26, .14, .15], [.33, .02]], 10, c).tube([[0, .1, .27, .016], [0, .25, .19, .02], [0, .345, 0, .022], [0, .25, -.19, .018]], 5, trim); g.box(.07, .22, .04, 0x1a1822, { y: -.22, z: .245 }).box(.3, .07, .04, 0x1a1822, { y: .025, z: .25 }); for (const s of [-1, 1]) g.box(.075, .038, .03, 0xdff2ff, { x: s * .08, y: .042, z: .265, e: 1.8 }); break;
   }
 }
 
@@ -230,7 +230,7 @@ function humanoid(p, mat, fem = false) {
     for (const s of [-1, 1]) g.ball(.05, 0x120d14, { x: s * .075, y: .025, z: .155, d: 1 }).ball(.02, p.eye ?? 0xff7a3a, { x: s * .075, y: .025, z: .2, e: 2.2, d: 1 }).tube([[s * .02, .075, .2, .018], [s * .08, .095, .195, .022], [s * .15, .06, .13, .016]], 5, skin).tube([[s * .06, -.035, .185, .018], [s * .13, -.03, .14, .024], [s * .175, 0, .05, .014]], 5, skin);
     g.slab([[-.022, -.045], [.022, -.045], [0, .012]], .02, 0x120d14, { z: .185 }); for (let i = -3; i < 4; i++) g.box(.02, .035, .02, 0xf2ead6, { x: i * .026, y: -.115, z: .15 - i * i * .004, b: .006 }).box(.019, .03, .02, 0xe2d9c0, { x: i * .025, y: -.158, z: .165 - i * i * .005 });
   });
-  else if (!p.nohead) put(head, mat, g => face(g, p, fem));
+  else if (!p.nohead) { put(head, mat, g => face(g, p, fem)); if (p.hero) { R.lids = put(head, mat, g => lids(g, p, fem)); R.lids.castShadow = false; R.lids.visible = false; } }
   [R.lL, R.lLk, R.lR, R.lRk] = R.legs; [R.aL, R.aLe, R.handL, R.aR, R.aRe, R.handR] = R.arms;
   // Con la persona mirando a +z, su izquierda es +x.
   R.handR.rotation.x = PI / 2; R.gear = {};
@@ -242,11 +242,41 @@ function fist(g, c, s, k = 1) {
   for (let i = 0; i < 4; i++) { const z = (.033 - i * .022) * k; g.tube([[s * .022, -.318, z, .0125 * k], [s * .014, -.35 - (i === 1 || i === 2 ? .006 : 0), z, .0125 * k], [-s * .016, -.352, z, .012 * k], [-s * .032, -.325, z, .01 * k]], 5, shade(c, .94 + (i % 2) * .08)); }
   g.tube([[0, -.27, .035 * k, .015 * k], [-s * .024, -.29, .052 * k, .014 * k], [-s * .036, -.322, .044 * k, .01 * k]], 5, c);
 }
-/** Rostro liso, sin rasgos: solo volumen, pómulos y orejas. */
-function blankFace(g, skin, fem) {
-  g.limb(fem ? [[-.225, .022, .024, 0, .1], [-.2, .056, .064, 0, .078], [-.145, .1, .118, 0, .044], [-.07, .14, .16, 0, .018], [.02, .16, .178, 0, .004], [.1, .162, .178], [.17, .14, .155, 0, -.006], [.225, .085, .098, 0, -.01], [.245, .02, .02, 0, -.01]]
-    : [[-.24, .04, .036, 0, .1], [-.21, .082, .08, 0, .072], [-.15, .122, .134, 0, .038], [-.07, .15, .166, 0, .016], [.02, .164, .182, 0, .004], [.1, .165, .182], [.17, .144, .16, 0, -.006], [.225, .088, .102, 0, -.01], [.245, .02, .02, 0, -.01]], 18, skin);
-  for (const s of [-1, 1]) g.ball(.034, shade(skin, .92), { x: s * (fem ? .158 : .165), y: -.02, z: -.008, d: 1, sx: .45, sy: 1.25 });
+const HEADF = [[-.225, .022, .024, 0, .1], [-.2, .056, .064, 0, .078], [-.145, .1, .118, 0, .044], [-.07, .14, .16, 0, .018], [.02, .16, .178, 0, .004], [.1, .162, .178], [.17, .14, .155, 0, -.006], [.225, .085, .098, 0, -.01], [.245, .02, .02, 0, -.01]];
+const HEADH = [[-.24, .04, .036, 0, .1], [-.21, .082, .08, 0, .072], [-.15, .122, .134, 0, .038], [-.07, .15, .166, 0, .016], [.02, .164, .182, 0, .004], [.1, .165, .182], [.17, .144, .16, 0, -.006], [.225, .088, .102, 0, -.01], [.245, .02, .02, 0, -.01]];
+/** Profundidad de la piel en (x, y), para apoyar los rasgos sobre la cabeza. */
+const skinZ = (H, x, y) => { let i = 0; while (i < H.length - 2 && H[i + 1][0] < y) i++; const A = H[i], B = H[i + 1], k = (y - A[0]) / (B[0] - A[0]), l = n => lerp(A[n] || 0, B[n] || 0, k); return l(4) + l(2) * Math.sqrt(Math.max(.05, 1 - (x / l(1)) ** 2)); };
+/** Cabeza con rostro: ojos grandes, cejas del color del pelo, nariz y boca que dependen del personaje. */
+function heroFace(g, p, fem) {
+  const skin = p.skin, H = fem ? HEADF : HEADH, Z = (x, y) => skinZ(H, x, y), kid = p.kid, M = (c, k) => new THREE.Color(skin).lerp(new THREE.Color(c), k).getHex();
+  g.limb(H, 18, skin);
+  const ey = .012, ex = .066, w = kid ? 1.16 : fem ? 1.06 : .94, h = kid ? 1.2 : fem ? 1.05 : .8, line = shade(skin, .3), brow = shade(p.browc ?? 0x2a1e1a, .8), old = p.old;
+  for (const s of [-1, 1]) {
+    const x = s * ex, z = Z(ex, ey), ry = s * .36;
+    g.ball(.034, shade(skin, .92), { x: s * (fem ? .158 : .165), y: -.02, z: -.008, d: 1, sx: .45, sy: 1.25 });
+    g.at(x, ey, z - .004, ry, g => {
+      g.ball(.036, 0xfaf6ee, { d: 1, sx: w, sy: h * .8, sz: .3, v: 0, e: .1 });
+      g.ball(.0205, p.eyec ?? 0x4a3220, { x: -s * .003, z: .0075, d: 1, sy: 1.16 * Math.min(h, 1.05), sz: .3, v: 0, e: .1 }).ball(.011, 0x0d0a10, { x: -s * .003, z: .0115, d: 1, sy: 1.15, sz: .3, v: 0 }).ball(.0056, 0xffffff, { x: .006, y: .01, z: .0155, d: 1, sz: .4, e: 1, v: 0 });
+      const X = .037 * w, T = .027 * h; g.tube([[-s * X, -.004, .003, .0045], [-s * X * .45, T * .85, .009, .0072], [s * X * .3, T, .008, .008], [s * X * 1.02, T * .3, .0, .0065], ...(fem ? [[s * X * 1.34, T * .85, -.006, .0015]] : [])], 5, line);
+      if (old) g.tube([[-s * X * .7, -.036, .004, .002], [s * X * .3, -.04, .004, .004], [s * X, -.03, -.004, .002]], 4, shade(skin, .78));
+    });
+    // cejas
+    const by = ey + (kid ? .062 : fem ? .057 : .046), t = p.angry ? .018 : p.sad ? -.012 : 0, br = fem || kid ? .0062 : .0115;
+    g.tube([[s * .028, by - t, Z(.028, by) + .004, br * .9], [s * .066, by + (fem ? .012 : .006), Z(.066, by) + .004, br], [s * .108, by - .006 + t, Z(.108, by) + .002, br * .4]], 5, brow);
+    if (fem || kid) g.at(s * .088, -.056, Z(.088, -.056) - .001, s * .62, g => g.ball(.024, M(0xe0584a, .3), { d: 1, sy: .6, sz: .1, v: 0 }));
+  }
+  const b = p.nose ?? (kid ? .72 : fem ? .84 : 1.15), zn = Z(0, -.03), nose = M(0xd8604a, .14);
+  g.tube([[0, .03, zn - .008, .009 * b], [0, -.012, zn + .008, .0125 * b], [0, -.045, zn + .02 * b, .0185 * b, .017 * b]], 7, nose).ball(.0178 * b, nose, { y: -.047, z: zn + .017 * b, d: 1, sz: .9 }); for (const s of [-1, 1]) g.ball(.0125 * b, nose, { x: s * .018 * b, y: -.05, z: zn + .004, d: 1 });
+  const my = -.112, mw = fem ? .036 : kid ? .034 : .044, zm = x => Z(x, my) + .001, lip = fem ? M(0xb02f3a, .6) : M(0x6a2420, .5), sm = p.grin ?? .008;
+  g.tube([[-mw, my + sm, zm(mw), .002], [-mw * .45, my + (fem ? .003 : 0), zm(mw * .45) + .002, fem ? .0072 : .0045], [0, my, zm(0) + .002, fem ? .006 : .005], [mw * .45, my + (fem ? .003 : 0), zm(mw * .45) + .002, fem ? .0072 : .0045], [mw, my + sm, zm(mw), .002]], 5, lip);
+  if (fem) g.tube([[-.022, my - .01, zm(.022), .002], [0, my - .013, zm(0) + .002, .0078], [.022, my - .01, zm(.022), .002]], 5, shade(lip, 1.2)); else g.tube([[-.02, my - .018, Z(.02, my - .018), .002], [0, my - .02, Z(0, my - .02) + .001, .006], [.02, my - .018, Z(.02, my - .018), .002]], 5, shade(skin, .88));
+  if (p.scar) g.tube([[-.1, .075, Z(.1, .075), .002], [-.084, .03, Z(.084, .03) + .012, .0042], [-.078, -.05, Z(.078, -.05), .0042], [-.07, -.075, Z(.07, -.075), .001]], 4, M(0xc0504a, .5));
+  if (p.rune) { const z = Z(0, .1); g.slab([[0, .034], [-.016, 0], [0, -.034], [.016, 0]], .006, 0x8fd0ff, { y: .1, z, e: 1.3 }); for (const s of [-1, 1]) g.tube([[s * .06, -.04, Z(.06, -.04), .003], [s * .066, -.075, Z(.066, -.075), .004], [s * .055, -.1, Z(.055, -.1), .002]], 4, 0x8fd0ff, { e: .9 }); }
+  if (p.paint) for (const s of [-1, 1]) for (const q of [0, 1]) g.tube([[s * .06, -.04 - q * .022, Z(.06, -.04) - .002, .005], [s * .115, -.03 - q * .022, Z(.115, -.03) - .002, .004]], 4, p.paint);
+}
+/** Párpados: ocultos casi siempre, tapan los ojos al parpadear. */
+function lids(g, p, fem) {
+  const H = fem ? HEADF : HEADH, k = p.kid ? 1.2 : fem ? 1.06 : .96; for (const s of [-1, 1]) g.at(s * .066, .012, skinZ(H, .066, .012) - .002, s * .36, g => g.ball(.039, shade(p.skin, .93), { d: 1, sx: k, sy: k * .84, sz: .42, v: 0 }).tube([[-.036, -.012, .008, .004], [0, -.022, .014, .006], [.036, -.012, .008, .004]], 5, shade(p.skin, .32)));
 }
 /** Adornos de lo forjado: nivel 1 dorado; nivel 2, además, runas encendidas. */
 function forged(g, slot, lv, col, o = {}) {
@@ -264,7 +294,7 @@ function forged(g, slot, lv, col, o = {}) {
 }
 /** Rostro: mandíbula, ojos, cejas, nariz y labios distintos en hombre y mujer. */
 function face(g, p, fem) {
-  if (p.blank) return blankFace(g, p.skin, fem);
+  if (p.hero) return heroFace(g, p, fem);
   const skin = p.skin, dk = shade(skin, .74), brow = p.browc ?? 0x2a1e1a, warm = new THREE.Color(skin).lerp(new THREE.Color(0xc8503c), .16).getHex();
   g.limb(fem ? [[-.215, .035, .035, 0, .095], [-.18, .078, .085, 0, .065], [-.11, .128, .14, 0, .03], [-.02, .163, .175, 0, .01], [.07, .175, .186], [.16, .158, .172, 0, -.005], [.225, .09, .105, 0, -.01], [.245, .02, .02, 0, -.01]]
     : [[-.235, .062, .05, 0, .09], [-.195, .108, .1, 0, .06], [-.12, .15, .152, 0, .028], [-.02, .17, .178, 0, .01], [.07, .178, .19], [.16, .162, .176, 0, -.005], [.225, .095, .11, 0, -.01], [.245, .02, .02, 0, -.01]], 14, skin);
@@ -323,6 +353,7 @@ function capeMesh(parent, mat, c, len = 1, w = .27) {
   return n;
 }
 
+const EYES = [0x3f74a8, 0x6b4020, 0x4a8fd0, 0x4f8a3c, 0x8a5ac0];
 export const DEF_AVATAR = { name: 'Dunko', sex: 'h', cls: 'caballero', skin: 1, hair: 1, style: 'corto', beard: 'no', cloth: 0, helm: true };
 
 /** Héroe jugable a partir del avatar; setGear() cambia lo que lleva puesto.
@@ -337,7 +368,7 @@ export function makeHero(av, gear = {}, hold = {}) {
     const arm = ITEMS[gear.armadura], cas = ITEMS[gear.casco], steel = 0x8d99a6;
     const wool = { caballero: 0x55423c, enano: 0x4c3a34, runico: 0x2f2a4a, montaraz: 0x5d4136, sombra: 0x2e2638 }[cls], light = mix(main, 0xddd6de, .58);
     const p = {
-      blank: 1, slim: .86, toggles: !fem, w: dw ? 1.18 : cls === 'caballero' ? 1 : .95, bulk: dw ? 1.24 : 1, leg: dw ? .34 : fem ? .52 : .51, hs: dw ? (fem ? .84 : .9) : fem ? .71 : .755, neck: dw ? .735 : .745, skin: SKINS[av.skin], main, trim: C.trim, belt: 0x33251f,
+      hero: 1, kid: av.kid, old: av.old, browc: hairC, eyec: EYES[av.eyes ?? { caballero: 0, enano: 1, runico: 2, montaraz: 3, sombra: 4 }[cls]], scar: cls === 'caballero' && !fem && !av.plain, rune: cls === 'runico' && !av.plain, paint: cls === 'montaraz' && !av.plain ? 0x7a2f28 : 0, angry: cls === 'sombra' && !av.plain, grin: av.plain ? .012 : cls === 'montaraz' ? .01 : .004, slim: .86, toggles: !fem, w: dw ? 1.18 : cls === 'caballero' ? 1 : .95, bulk: dw ? 1.24 : 1, leg: dw ? .34 : fem ? .52 : .51, hs: dw ? (fem ? .84 : .9) : fem ? .71 : .755, neck: dw ? .735 : .745, skin: SKINS[av.skin], main, trim: C.trim, belt: 0x33251f,
       collar: fem ? 0 : mix(main, 0xd8d0a0, .22), shirt: 0, ragged: 1, mantle: !fem || cls === 'caballero' || cls === 'montaraz' ? wool : 0, torn: 1, cuff: fem ? 0 : mix(wool, 0x7a5040, .35), sleeve: fem ? undefined : mix(main, 0xffffff, .06),
       pants: { caballero: 0x3f424c, enano: 0x40322a, runico: 0x332d44, montaraz: 0x43372f, sombra: 0x2a2632 }[cls], boots: { caballero: 0x2d2b33, enano: 0x35261f, runico: 0x2c2430, montaraz: 0x2d2522, sombra: 0x231f28 }[cls],
       pad: cls === 'caballero' ? steel : 0, pad1: 1, bracer: cls === 'caballero' && !fem ? steel : undefined, pack: cls === 'montaraz' ? 0x3f4658 : dw ? 0x5f4632 : 0, long: cls === 'runico' ? .6 : fem ? .36 : .27, slit: cls === 'runico',
@@ -460,6 +491,7 @@ export function pose(m, s, dt) {
   const run = clamp(s.spd / 5, 0, 1.15), ph = t * (6.5 + s.spd * .95), sw = Math.sin(ph), br = Math.sin(t * 2.1);
   const b = r.body;
   let by = r.base + (r.float ? .28 + Math.sin(t * 1.8) * .1 : -Math.abs(Math.cos(ph)) * .07 * run + br * .006), lean = run * .2;
+  if (r.lids) { r.bl ??= Math.random() * 4; const q = (t + r.bl) % 4.3; r.lids.visible = s.dead > 0 || s.hurt > .4 || q < .13 || (q > .3 && q < .4 && r.bl > 2); }
   if (r.orbit) r.orbit.rotation.y += dt * .8;
   // piernas
   const A = .95 * run;

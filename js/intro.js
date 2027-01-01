@@ -6,7 +6,7 @@ import { runeGeo } from './scenes.js';
 import { FAMILY, STORY } from './data.js';
 import { gfx } from './gfx.js';
 import { store } from './save.js';
-import { sfx, setZone, ambient, ducking } from './audio.js';
+import { sfx, setZone, ambient, ducking, narrate, forgetTape } from './audio.js';
 
 const PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const VOICE = [0xffb45a, 0x8fe07a, 0x7fc4ff, 0xf2a0e0]; // Inés, Mara, Bruno, Teo
@@ -14,8 +14,11 @@ const st = (t, o) => ({ t, spd: 0, atk: -1, combo: 0, aim: 0, roll: -1, hurt: 0,
 const mesh = (P, mat, fn, seed = 1, sh = true) => { const g = new Geo(mulberry(seed)); fn(g); const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = sh; P.add(m); return m; };
 
 /* ---------- narrador ---------- */
-const synth = window.speechSynthesis; let voice;
-function findVoice() { const L = (synth?.getVoices() || []).filter(v => /^es/i.test(v.lang)), r = v => (v.localService ? 4 : 0) + (/natural|enhanced|premium|mejorada/i.test(v.name) ? 3 : 0) + (/MX|US|419/i.test(v.lang) ? 1 : 0); voice = L.sort((a, b) => r(b) - r(a))[0]; }
+// Voz grave ya grabada; si no se puede descodificar, se busca la voz masculina más grave del aparato.
+const synth = window.speechSynthesis; let voice, rec;
+const MEN = /jorge|diego|carlos|juan|pablo|enrique|alvaro|álvaro|raul|raúl|miguel|andr[eé]s|male|hombre|mascul|eddy|reed|rocko|grandpa|abuelo/i, WOMEN = /female|mujer|m[oó]nica|paulina|helena|laura|sabina|elvira|dalia|marisol|luc[ií]a|flo|sandy|shelley|grandma|abuela/i;
+function findVoice() { const L = (synth?.getVoices() || []).filter(v => /^es/i.test(v.lang)), r = v => (WOMEN.test(v.name) ? -20 : MEN.test(v.name) ? 20 : 0) + (v.localService ? 4 : 0) + (/natural|enhanced|premium|mejorada/i.test(v.name) ? 3 : 0); voice = L.sort((a, b) => r(b) - r(a))[0]; }
+export const loadNarrator = () => rec ||= import('./narrador.js').catch(() => null);
 if (synth) { findVoice(); synth.addEventListener?.('voiceschanged', findVoice); }
 
 /* ---------- decorados bajo la montaña (se construyen una vez) ---------- */
@@ -65,17 +68,21 @@ export class Intro {
     this.orbs = VOICE.map(c => { const h = halo(c, 1.5, 1), o = new THREE.Group(), m = new THREE.Mesh(new THREE.IcosahedronGeometry(.16, 1), new THREE.MeshBasicMaterial({ color: c })); o.add(h, m); return o; });
     this.aura = halo(0x8a5cff, 11, .5); this.stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 260 }, () => { const a = Math.random() * 6.3, e = .12 + Math.random() * 1.1; return [Math.cos(a) * Math.cos(e) * 60, Math.sin(e) * 60, Math.sin(a) * Math.cos(e) * 60]; }).flat(), 3)), new THREE.PointsMaterial({ color: 0xcfc4ff, size: .22, fog: false })); G.add(this.stars);
     this.pl = new THREE.PointLight(0x9a6bff, 0, 26, 1.3); G.add(this.pl);
-    el.innerHTML = `<div class="veil on"></div><button class="skip2">Saltar</button>${voice ? '<button class="talk"></button>' : ''}<div class="verse" aria-live="polite"></div><div class="dots" aria-hidden="true">${STORY.map(() => '<i></i>').join('')}</div>`;
+    el.innerHTML = `<div class="veil on"></div><button class="skip2">Saltar</button><button class="talk"></button><div class="verse" aria-live="polite"></div><div class="dots" aria-hidden="true">${STORY.map(() => '<i></i>').join('')}</div>`;
     this.veil = el.querySelector('.veil'); el.onclick = () => this.next(); el.querySelector('.skip2').onclick = e => { e.stopPropagation(); this.end(); };
     const tk = el.querySelector('.talk'), lab = () => { tk.textContent = store.opt.voz ? 'Narrador: sí' : 'Narrador: no'; tk.setAttribute('aria-pressed', !!store.opt.voz); }; if (tk) { lab(); tk.onclick = e => { e.stopPropagation(); store.opt.voz = !store.opt.voz; store.saveOpt(); lab(); if (!store.opt.voz) this.hush(); tk.blur(); }; }
     this.key = e => { if (e.code === 'Escape') this.end(); else if (['Space', 'Enter', 'ArrowRight'].includes(e.code) && !e.repeat && e.target.tagName !== 'BUTTON') this.next(); else return; e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener('keydown', this.key, true);
     this.shot(0);
   }
   /* ---------- guion ---------- */
-  hush() { this.utt = null; ducking(false); synth?.cancel(); }
+  hush() { this.utt = null; this.src?.stop(); this.src = null; ducking(false); synth?.cancel(); }
   say(text) {
-    this.lt = 0; this.spoken = true; if (!voice || !store.opt.voz || !synth) return; const q = new SpeechSynthesisUtterance(text.replace(/[:;,]$/, '.')); q.voice = voice; q.lang = voice.lang; q.rate = .86; q.pitch = .82; q.volume = clamp(store.opt.vol * 1.25, .3, 1); this.utt = q; this.spoken = false; this.heard = false;
-    q.onstart = () => { this.heard = true; }; q.onend = q.onerror = () => { if (this.utt === q) { this.spoken = true; this.utt = null; } }; ducking(true); synth.speak(q);
+    this.lt = 0; this.spoken = true; if (!store.opt.voz) return; const id = this.utt = {}, key = `${this.i}${this.ln}${this.i === 6 && this.ln === 0 && this.av.sex === 'm' ? 'm' : ''}`; this.spoken = false; this.heard = false;
+    const done = () => { if (this.utt === id) { this.spoken = true; this.utt = null; this.src = null; } };
+    loadNarrator().then(R => R && narrate(R, key, done)).then(src => {
+      if (this.utt !== id) { src?.stop(); return; } if (src) { this.src = src; this.heard = true; ducking(true); return; }
+      if (!voice || !synth) { done(); return; } const q = new SpeechSynthesisUtterance(text.replace(/[:;,]$/, '.')); q.voice = voice; q.lang = voice.lang; q.rate = .78; q.pitch = .35; q.volume = clamp(store.opt.vol * 1.25, .3, 1); this.q = q; q.onstart = () => { this.heard = true; }; q.onend = q.onerror = done; ducking(true); synth.speak(q);
+    });
   }
   line(n) { this.ln = n; const V = this.el.querySelector('.verse'), p = document.createElement('p'); const text = this.av.sex === 'm' ? STORY[this.i][n].replace('solo a', 'sola a') : STORY[this.i][n]; p.innerHTML = text.split(' ').map((w, i) => `<span style="animation-delay:${(i * .13).toFixed(2)}s">${w}</span>`).join(' '); V.append(p); this.say(text); this.on?.(n); }
   shot(i) {
@@ -162,7 +169,7 @@ export class Intro {
     if (this.over) return; this.over = true; this.hush(); removeEventListener('keydown', this.key, true); this.veil.classList.add('on'); ambient({ fire: 0 }); setTimeout(() => this.done(), 380);
   }
   dispose() {
-    const H = this.home, o = this.old; H.scene.background.copy(o.bg); H.scene.fog = o.fog; H.sun.color.copy(o.sc); H.sun.intensity = o.si; H.hemi.color.copy(o.hc); H.hemi.intensity = o.hi; o.hide.forEach(([m, v]) => m.visible = v); H.smoke.forEach(h => h.visible = true); H.first = true; H.mat.userData.u.uEm.value = 1;
+    forgetTape();    const H = this.home, o = this.old; H.scene.background.copy(o.bg); H.scene.fog = o.fog; H.sun.color.copy(o.sc); H.sun.intensity = o.si; H.hemi.color.copy(o.hc); H.hemi.intensity = o.hi; o.hide.forEach(([m, v]) => m.visible = v); H.smoke.forEach(h => h.visible = true); H.first = true; H.mat.userData.u.uEm.value = 1;
     for (const m of [...this.F, this.hero, this.armed, this.eco, ...this.foes]) { m.group.removeFromParent(); m.group.traverse(q => { if (q.isMesh && !q.userData.shared && [...this.F, this.hero, this.armed].includes(m)) q.geometry.dispose(); }); } this.orbs.forEach(o => o.removeFromParent()); H.scene.remove(this.g); [this.pot, this.butt, this.stars, ...this.bub].forEach(m => m.geometry.dispose());
   }
 }
