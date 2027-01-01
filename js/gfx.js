@@ -16,7 +16,8 @@ export function initGfx(cv, quality) {
   const r = gfx.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-  setQuality(quality); addEventListener('resize', resize); visualViewport?.addEventListener('resize', resize);
+  setQuality(quality); fit(); new ResizeObserver(resize).observe(cv);
+  for (const e of ['resize', 'orientationchange', 'pageshow', 'focusout']) addEventListener(e, () => { fit(); setTimeout(fit, 120); setTimeout(fit, 600); }); visualViewport?.addEventListener('resize', fit);
 }
 export function setQuality(q) {
   gfx.quality = q; const r = gfx.renderer;
@@ -30,8 +31,13 @@ export function setQuality(q) {
   }
   resize();
 }
+/** Alto real de la pantalla. En iPhone, la app instalada a veces informa menos alto del que tiene y deja una franja vacía. */
+function fit() {
+  const S = document.documentElement.style, W = innerWidth, wide = W > innerHeight, sw = wide ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), sh = wide ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+  if (navigator.standalone === true && Math.abs(W - sw) < 2) S.setProperty('--h', sh + 'px'); else S.removeProperty('--h'); if (scrollY || scrollX) scrollTo(0, 0); resize();
+}
 export function resize() {
-  const w = gfx.w = Math.max(1, innerWidth), h = gfx.h = Math.max(1, innerHeight);
+  const w = Math.max(1, canvas.clientWidth || innerWidth), h = Math.max(1, canvas.clientHeight || innerHeight); if (w === gfx.w && h === gfx.h && canvas.dataset.pr === String(gfx.renderer.getPixelRatio())) return; gfx.w = w; gfx.h = h; canvas.dataset.pr = gfx.renderer.getPixelRatio();
   gfx.renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(gfx.renderer.getPixelRatio()); composer.setSize(w, h); }
 }

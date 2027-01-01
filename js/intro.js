@@ -81,7 +81,7 @@ export class Intro {
     const done = () => { if (this.utt === id) { this.spoken = true; this.utt = null; this.src = null; } };
     loadNarrator().then(R => R && narrate(R, key, done)).then(src => {
       if (this.utt !== id) { src?.stop(); return; } if (src) { this.src = src; this.heard = true; ducking(true); return; }
-      if (!voice || !synth) { done(); return; } const q = new SpeechSynthesisUtterance(text.replace(/[:;,]$/, '.')); q.voice = voice; q.lang = voice.lang; q.rate = .78; q.pitch = .35; q.volume = clamp(store.opt.vol * 1.25, .3, 1); this.q = q; q.onstart = () => { this.heard = true; }; q.onend = q.onerror = done; ducking(true); synth.speak(q);
+      if (!voice || !synth) { done(); return; } const q = new SpeechSynthesisUtterance(text.replace(/[:;,]$/, '.')); q.voice = voice; q.lang = voice.lang; q.rate = .88; q.pitch = .8; q.volume = clamp(store.opt.vol * 1.25, .3, 1); this.q = q; q.onstart = () => { this.heard = true; }; q.onend = q.onerror = done; ducking(true); synth.speak(q);
     });
   }
   line(n) { this.ln = n; const V = this.el.querySelector('.verse'), p = document.createElement('p'); const text = this.av.sex === 'm' ? STORY[this.i][n].replace('solo a', 'sola a') : STORY[this.i][n]; p.innerHTML = text.split(' ').map((w, i) => `<span style="animation-delay:${(i * .13).toFixed(2)}s">${w}</span>`).join(' '); V.append(p); this.say(text); this.on?.(n); }
