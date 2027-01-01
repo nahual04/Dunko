@@ -5,6 +5,7 @@ import { ZONES, ENEMIES, ITEMS, CLASSES, LOOT, TOOLS, FAMILY, canForge, forgeInt
 import { makeHero, makeEnemy, pose, itemMeshGeo, DEF_AVATAR } from './models.js';
 import { campaign, versusMaze, CELL, DUNGEONS, regionOf } from './world.js';
 import { entMesh } from './ents.js';
+import { RUNES } from './scenes.js';
 import { gfx } from './gfx.js';
 import { inp, take } from './input.js';
 import { sfx, setZone, ambient } from './audio.js';
@@ -291,7 +292,7 @@ export class Game {
     const F = this.flags; for (const e of this.w.ents) {
       if (e.k === 'jaula' && F[e.id] && fast) { e.done = true; e.move.position.y = -3.3; e.npc.group.visible = e.halo.visible = false; } if (e.k.startsWith('cofre') && F[e.id]) { e.done = true; e.lid.rotation.x = -1.9; } if (e.k === 'cofreJefe' && F['boss_' + e.boss] && !e.g.visible) { e.g.visible = true; this.w.circle(e.x, e.z, .85); if (!fast) this.puff(V(e.x, e.y0, e.z), 26, 0xffd35a); }
       if (e.k === 'reja' && (F[e.id] || e.after && F['boss_' + e.after])) this.gate(e, true, fast); if (['telarana', 'grieta', 'falso', 'puertaRunas'].includes(e.k) && F[e.id]) { e.done = true; e.B(true, false); if (e.k === 'puertaRunas') { e.open = true; e.move.position.y = -4.2; } else e.g.visible = false; }
-      if (e.k === 'cristal' && F[e.id]) this.setLit(e, true); if (e.k === 'campana' && F[this.gateOf(e.set)]) e.lit = true; if ((e.k === 'brasero' || e.k === 'hachon') && F[e.id]) this.setLit(e, true); if (e.runes) e.runes.forEach((m, i) => m.material.userData.u.uGlow.value.setScalar(F['rune' + i] ? 3 : 0));
+      if (e.k === 'cristal' && F[e.id]) this.setLit(e, true); if (e.k === 'campana' && F[this.gateOf(e.set)]) e.lit = true; if ((e.k === 'brasero' || e.k === 'hachon') && F[e.id]) this.setLit(e, true); if (e.runes) e.runes.forEach((m, i) => m.material.userData.u.uGlow.value.setHex(RUNES[i].c).multiplyScalar(F['rune' + i] ? 2 : 0));
     } this.bridges(fast);
   }
   /* ---- hachones, salas a oscuras y puentes de luz ---- */
@@ -368,7 +369,7 @@ export class Game {
     if (this.vs) { if (e.pot) s.pots = Math.min(s.maxPots, s.pots + e.pot); items.forEach(id => this.gain(id)); if (e.pot) this.ui.toast('+1 poción'); this.refreshTools(); return; }
     award('cofre'); if (e.hid) { award('oculto'); count('ocultos', this.w.ents.filter(q => q.hid && (this.flags[q.id] || q === e)).length, true); }
     // Lo imprescindible (herramientas y runas) se entrega siempre; del resto se elige una carta.
-    const keys = []; if (e.tool && !s.tools.includes(e.tool)) { s.tools.push(e.tool); keys.push({ tool: e.tool, ...TOOLS[e.tool] }); if (e.tool === 'arco' && !s.gear.arco) { this.add('caza'); this.equip('caza'); } } if (e.rune !== undefined) { this.flags['rune' + e.rune] = 1; s.runes = [0, 1, 2].filter(i => this.flags['rune' + i]).length; keys.push({ rune: 1, n: 'Runa del monolito', d: `Runa ganada en porfía:\nal norte del gran Salón\nhay una puerta vacía\nque la espera con razón.\n(${s.runes} de 3)` }); }
+    const keys = []; if (e.tool && !s.tools.includes(e.tool)) { s.tools.push(e.tool); keys.push({ tool: e.tool, ...TOOLS[e.tool] }); if (e.tool === 'arco' && !s.gear.arco) { this.add('caza'); this.equip('caza'); } } if (e.rune !== undefined) { this.flags['rune' + e.rune] = 1; s.runes = [0, 1, 2].filter(i => this.flags['rune' + i]).length; keys.push({ rune: 1, i: e.rune, n: RUNES[e.rune].n, d: `Runa ganada en porfía:\nal norte del gran Salón\nhay una puerta vacía\nque la espera con razón.\n(${s.runes} de 3)` }); }
     this.refreshTools(); const opts = this.offer(items, e);
     const show = () => { if (this.ui.game !== this) return; if (this.ui.isOpen || !this.me.alive) return void setTimeout(show, 300); this.ui.loot(keys, opts, (c, eq) => { this.take(c, eq); if (e.prize) award(e.prize); this.flag(e.id); this.applyFlags(); this.refreshTools(); }); }; setTimeout(show, 550);
   }

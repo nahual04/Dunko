@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Geo, makeMat, mulberry, halo } from './geo.js';
 import { ZONES } from './data.js';
 import { WALL_H } from './world.js';
-import { runeGeo } from './scenes.js';
+import { keyRune } from './scenes.js';
 const PI = Math.PI;
 const M = (parent, mat, fn, seed = 4) => { const g = new Geo(mulberry(seed)); fn(g); const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
 const share = {};
@@ -43,7 +43,7 @@ export function entMesh(e, w) {
     }
     case 'puertaRunas': {
       G.rotation.y = rot; e.move = M(G, mat(), g => { for (const s of [-1, 1]) { g.box(L / 2 - .04, 3.9, .55, z.wall2, { x: s * L / 4, b: .1 }).box(L / 2 - .4, 3.2, .7, z.trim, { x: s * L / 4, y: .3, b: .1, bb: .1 }); } });
-      e.runes = [0, 1, 2].map(i => { const m = M(e.move, makeMat(), g => runeGeo(g, 0xb9a8ff, 0, .42, .42), 6); m.position.set((i - 1) * 1.2, i === 1 ? 2.6 : 1.9, 0); return m; }); break;
+      e.runes = [0, 1, 2].map(i => { const m = M(e.move, makeMat(), g => keyRune(g, i, 0, .46, .42), 6); m.position.set((i - 1) * 1.2, i === 1 ? 2.6 : 1.9, 0); return m; }); break;
     }
     case 'telarana': G.rotation.y = rot; e.move = M(G, mat(), g => { const c = 0xe6e2ea, N = 9, H = 1.9; const P = i => [Math.cos(i / N * 2 * PI) * L * .56, H + Math.sin(i / N * 2 * PI) * 2.0]; for (let i = 0; i < N; i++) { const [x, y] = P(i); strip(g, 0, H, x, y, .045, c); for (let r = 1; r < 6; r++) { const a = P(i), b = P((i + 1) % N), k = r / 5.6, s = .93; strip(g, a[0] * k, H + (a[1] - H) * k, b[0] * k * s, H + (b[1] - H) * k * s, .03, c); } } for (let q = 0; q < 5; q++) g.ball(.16, 0xd8d4de, { x: Math.sin(q * 2.4) * L * .3, y: .8 + q * .5, j: .05, sy: 1.5 }); }); break;
     case 'grieta': case 'falso': {

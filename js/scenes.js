@@ -18,17 +18,24 @@ export const HEROES = [
   { cls: 'sombra', sex: 'm', skin: 1, hair: 0, style: 'corto', beard: 'no', cloth: 0, helm: true, hood: false, x: 2.85, z: .6, ry: -.3, gear: { arma: 'daga' }, line: 'Donde otros ven solo piedra,\nella un cofre entre la hiedra' },
 ];
 
-function runeShape() {
-  // Runa en espiral angular del monolito.
-  return [[-.05, 1.05], [-.62, .3], [-.5, -.1], [.02, -.62], [.55, -.02], [.1, .5], [-.22, .12], [.02, -.18], [.2, 0]];
+/** Trazo angular de ancho variable: P = [x, y, ancho]. */
+function stroke(g, P, c, o, s, shut) {
+  const n = P.length; for (let i = 0; i < (shut ? n : n - 1); i++) { const [ax, ay, a] = P[i], [bx, by, b] = P[(i + 1) % n], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, ex = dx / l * Math.min(a, .06), ey = dy / l * Math.min(b, .06); g.slab([[ax - nx * a - ex, ay - ny * a - ey], [bx - nx * b + ex, by - ny * b + ey], [bx + nx * b + ex, by + ny * b + ey], [ax + nx * a - ex, ay + ny * a - ey]].map(q => [q[0] * s, q[1] * s]), .08, c, o); }
 }
+/** Sello de El Eco, el símbolo del monolito: un ojo de rombo cuya voz rebota a los lados. */
 export function runeGeo(g, c, e, s = 1, z = 0) {
-  const p = runeShape(); const W = [.02, .1, .13, .13, .13, .12, .1, .08, .02];
-  for (let i = 0; i < p.length - 1; i++) {
-    const [ax, ay] = p[i], [bx, by] = p[i + 1], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, a = W[i], b = W[i + 1], ex = dx / l * .06, ey = dy / l * .06;
-    g.slab([[ax - nx * a - ex, ay - ny * a - ey], [bx - nx * b + ex, by - ny * b + ey], [bx + nx * b + ex, by + ny * b + ey], [ax + nx * a - ex, ay + ny * a - ey]].map(q => [q[0] * s, q[1] * s]), .08, c, { z, e, v: 0 });
-  }
-  g.slab([[-.07, -.55], [.02, -1.25], [.1, -.55]].map(q => [q[0] * s, q[1] * s]), .08, c, { z, e, v: 0 });
+  const o = { z, e, v: 0 }, fill = L => g.slab(L.map(q => [q[0] * s, q[1] * s]), .08, c, o);
+  stroke(g, [[0, .74, .09], [-.5, 0, .09], [0, -.74, .09], [.5, 0, .09]], c, o, s, true); fill([[0, .3], [-.2, 0], [0, -.3], [.2, 0]]);
+  fill([[-.07, .84], [.07, .84], [0, 1.45]]); fill([[0, -1.45], [.07, -.84], [-.07, -.84]]);
+  for (const q of [-1, 1]) { stroke(g, [[q * .5, .62, .02], [q * .84, 0, .085], [q * .5, -.62, .02]], c, o, s); stroke(g, [[q * .9, .42, .015], [q * 1.14, 0, .06], [q * .9, -.42, .015]], c, o, s); }
+}
+/** Las tres runas que guardan los jefes y abren el Santuario. */
+export const RUNES = [{ n: 'Runa del Hueso', c: 0xffc04a }, { n: 'Runa de la Ciénaga', c: 0x7fe04a }, { n: 'Runa de la Fragua', c: 0xff6a2a }];
+export function keyRune(g, i, e, s = 1, z = 0) {
+  const c = RUNES[i].c, o = { z, e, v: 0 }, fill = L => g.slab(L.map(q => [q[0] * s, q[1] * s]), .08, c, o);
+  if (i === 0) { stroke(g, [[-.62, -.36, .09], [-.86, .6, .07], [-.36, .1, .09], [0, .92, .07], [.36, .1, .09], [.86, .6, .07], [.62, -.36, .09]], c, o, s, true); fill([[-.66, -.86], [.66, -.86], [.7, -.64], [-.7, -.64]]); }
+  if (i === 1) { stroke(g, [[0, 1, .06], [-.56, .06, .1], [-.52, -.5, .1], [0, -.84, .1], [.52, -.5, .1], [.56, .06, .1]], c, o, s, true); stroke(g, [[-.3, -.2, .03], [-.08, -.06, .08], [.1, -.3, .08], [.3, -.16, .03]], c, o, s); }
+  if (i === 2) { fill([[-.84, .3], [-.64, .16], [.6, .16], [.84, .36], [.84, .68], [.6, .84], [-.64, .84], [-.84, .7]]); stroke(g, [[0, .1, .11], [0, -.7, .11]], c, o, s); fill([[-.22, -.94], [.22, -.94], [.16, -.72], [-.16, -.72]]); for (const q of [-1, 1]) stroke(g, [[q * .36, -.04, .065], [q * .74, -.5, .015]], c, o, s); }
 }
 
 export class Splash {
@@ -80,6 +87,8 @@ export class Splash {
     }, 21);
     mesh(M, mat, g => runeGeo(g, 0xc9bcff, 3.2, .78, 0), 2, false).position.set(0, 1.0, .93);
     const h = halo(0x8f7bff, 6.5, .55); h.position.set(0, 1.0, 1.1); M.add(h); this.h1 = h;
+    // las tres runas del juego, cada una en su piedra
+    this.keys = RUNES.map((r, i) => { const K = new THREE.Group(); S.add(K); mesh(K, mat, g => g.lathe([[.12, -.95], [.5, -.68], [.66, -.1], [.6, .42], [.3, .82], [.1, .86]], 7, 0x4a4462, { j: .07, sz: .5, v: .1 }), 50 + i); mesh(K, mat, g => keyRune(g, i, .55, .42), 2, false).position.set(0, -.03, .4); const q = halo(r.c, 2.1, .3); q.position.z = .5; K.add(q); K.userData.h = q; return K; });
     this.bits = []; for (let i = 0; i < 16; i++) { const a = R() * 6, m = mesh(S, mat, g => g.rock(.06 + R() * .16, 0x5d5673), i + 30); m.position.set(Math.cos(a) * (1.3 + R()), 2.9 + R() * 5.6, -1.5 + Math.sin(a) * .8); m.userData = { y: m.position.y, p: R() * 6 }; this.bits.push(m); }
     // héroes
     this.h = HEROES.map(h => { const m = makeHero(h, h.gear); m.group.position.set(h.x * 1.12, 0, h.z + 1); m.group.rotation.y = h.ry; S.add(m.group); m.group.scale.setScalar(h.cls === 'runico' ? 1.62 : h.cls === 'caballero' ? 1.45 : h.cls === 'sombra' ? 1.2 : 1.36); return m; });
@@ -91,7 +100,8 @@ export class Splash {
   /** focus: -1 = plano general, 0..4 = héroe */
   update(dt, focus) {
     const t = this.t += dt;
-    this.mono.position.y = 6.3 + Math.sin(t * .7) * .16; this.mono.rotation.y = Math.sin(t * .3) * .12; this.h1.material.opacity = .5 + Math.sin(t * 2) * .1; this.rl.intensity = 20 + Math.sin(t * 2) * 5;
+    this.mono.position.y = (gfx.h > gfx.w ? 6.3 : 5.75) + Math.sin(t * .7) * .16; this.mono.rotation.y = Math.sin(t * .3) * .12; this.h1.material.opacity = .5 + Math.sin(t * 2) * .1; this.rl.intensity = 20 + Math.sin(t * 2) * 5;
+    const up = gfx.h > gfx.w; this.keys.forEach((K, i) => { K.visible = focus < 0; K.position.set((i - 1) * (up ? 1.62 : 2.1), (i === 1 ? (up ? 9.95 : 8.8) : up ? 9.2 : 7.75) + Math.sin(t * .9 + i * 2) * .09, -1); K.rotation.set(0, Math.sin(t * .6 + i * 1.7) * .22, 0); K.scale.setScalar(up ? .95 : .78); K.userData.h.material.opacity = .28 + Math.sin(t * 2.2 + i * 2.1) * .1; });
     for (const b of this.bits) { b.position.y = b.userData.y + Math.sin(t * .8 + b.userData.p) * .18; b.rotation.y += dt * .4; }
     this.fire.scale.set(1 + Math.sin(t * 13) * .08, 1 + Math.sin(t * 9) * .15, 1); this.fire.rotation.y += dt * 2;
     this.h.forEach((m, i) => {
@@ -105,7 +115,7 @@ export class Splash {
     });
     this.staff.visible = this.fire.visible = this.flame.visible = focus < 0 || focus === 2;
     const P = new THREE.Vector3(), L = new THREE.Vector3(), tall = gfx.h > gfx.w;
-    if (focus < 0) { const z = tall ? 15.2 : 13.2; P.set(Math.sin(t * .25) * .5, tall ? 2.3 : 2.1, z); L.set(0, tall ? 4.15 : 3.95, 0); }
+    if (focus < 0) { const z = tall ? 15.2 * Math.max(1, .53 * gfx.h / gfx.w) : 15; P.set(Math.sin(t * .25) * .5, tall ? 2.3 : 2.1, z); L.set(0, tall ? 4.15 : 4.95, 0); }
     else { const h = HEROES[focus], hx = h.x * (tall ? .74 : 1.12), y = h.cls === 'enano' ? 1.4 : h.cls === 'runico' ? 2.3 : h.cls === 'sombra' ? 1.6 : 1.85; P.set(hx + Math.sin(h.ry) * 3 + (tall ? 0 : .5), y + .1, h.z + 1 + (tall ? 5.2 : 4.2)); L.set(hx + (tall ? 0 : 1.1), y - (tall ? .5 : 0), h.z + 1); }
     const k = this.first ? 999 : focus < 0 ? 2.2 : 5; this.first = false;
     this.pos.lerp(P, 1 - Math.exp(-k * dt)); this.look.lerp(L, 1 - Math.exp(-k * dt));

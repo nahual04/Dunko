@@ -7,8 +7,10 @@ import { makeHero, pose, DEF_AVATAR } from './models.js';
 import { gearScore, heroStats, potionGeo } from './game.js';
 import { sfx, volumes } from './audio.js';
 import { inp, clearInput, unlockPointer } from './input.js';
-import { HEROES } from './scenes.js';
+import { HEROES, keyRune } from './scenes.js';
 import { regionOf, MAIN, CELL } from './world.js';
+import { Geo, mulberry } from './geo.js';
+const runeIcon = i => { const g = new Geo(mulberry(3)); keyRune(g, i, .5, .5); return g.build(); };
 
 export const $ = s => document.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,7 +110,7 @@ export const ui = {
   loot(keys, opts, done, found) {
     const g = this.game; if (!g) return; const s = g.save, toolImg = { arco: () => icon('caza'), fuego: () => icon('fuego'), martillo: () => icon('martillo') };
     const next = () => {
-      const k = keys.shift(); if (k) { sfx('ach'); this.deck({ title: k.tool ? 'Herramienta nueva' : 'Has ganado una runa', cards: [{ t: k.n, ic: k.rune ? 'rune' : { arco: 'bow', fuego: 'arrow', gancho: 'hook', martillo: 'attack' }[k.tool], img: toolImg[k.tool]?.(), art: k.rune ? 'v' : 'a', cls: 'lit' }], text: () => `<p style="white-space:pre-line">${k.d}</p>`, acts: () => [['Continuar', () => { this.close(); next(); }, 1]] }); return; }
+      const k = keys.shift(); if (k) { sfx('ach'); this.deck({ title: k.tool ? 'Herramienta nueva' : 'Has ganado una runa', cards: [{ t: k.n, ic: k.rune ? 'rune' : { arco: 'bow', fuego: 'arrow', gancho: 'hook', martillo: 'attack' }[k.tool], img: k.rune ? icon('runa' + k.i, runeIcon(k.i)) : toolImg[k.tool]?.(), art: k.rune ? 'v' : 'a', cls: 'lit' }], text: () => `<p style="white-space:pre-line">${k.d}</p>`, acts: () => [['Continuar', () => { this.close(); next(); }, 1]] }); return; }
       if (!opts.length) return; sfx('item'); const cards = opts.map(c => c.pot ? { ...c, t: c.pot > 1 ? `${c.pot} pociones` : 'Poción', img: this.pot, art: 'r', ic: 'potion' } : c), end = (c, eq) => { this.close(); done(c, eq); };
       this.deck({ title: found ? (ITEMS[opts[0].id].slot === 'arma' ? 'Encontraste un arma' : 'Encontraste equipo') : cards.length > 1 ? 'Elige una carta' : 'Tu recompensa', cards, sel: cards.length > 2 ? 1 : 0,
         text: c => { if (c.pot) return `<p><q>Un buen trago que restaña\nlas heridas de campaña.</q></p><p>Llevas ${s.pots} de ${s.maxPots}.</p>`; const it = ITEMS[c.id], d = delta(s, c.id), own = s.inv.includes(c.id); return `<p>${stat(it)}</p><p>${own ? '<q>Tienes otra, gota a gota:\nen la Forja nace otra.</q>' : d || 'Igual que lo que llevas.'}</p>${stars(it.t)}`; },
