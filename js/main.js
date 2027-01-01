@@ -22,9 +22,9 @@ function toHome() {
 }
 const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone && typeof window.claude?.use !== 'function';
 function showMenu() { home.mode = 'menu'; ui.home({ install: installEvt ? async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; showMenu(); } : ios ? () => ui.read('Toca Compartir, primero,\ny luego "Agregar a inicio":\nDunko abre a cielo entero\ny sin red cumple su oficio.') : null }); }
-function avatar(next) {
+function avatar(next, slot = store.slot) {
   const av = { ...DEF_AVATAR, ...lookAv() }, show = { arma: 'oxidada', escudo: 'tabla' }, change = () => home.setHero(av, show), leave = () => { home.setHero(lookAv(), store.game?.gear || show); next === 'rpg' ? showMenu() : versus(); };
-  const choose = () => { home.mode = 'menu'; ui.heroes(av, { change, back: leave, done: edit }); }, edit = () => { home.mode = 'avatar'; home.turn = .25; change(); ui.avatar(av, { label: next === 'rpg' ? 'Entrar al laberinto' : 'Guardar', change, back: choose, done: () => { store.saveAvatar(av); award('avatar'); if (next === 'rpg') intro(av, () => { store.saveGame(newGame({ ...av })); play('rpg', { save: store.game }); }); else { change(); versus(); } } }); }; change(); choose();
+  const choose = () => { home.mode = 'menu'; ui.heroes(av, { change, back: leave, done: edit }); }, edit = () => { home.mode = 'avatar'; home.turn = .25; change(); ui.avatar(av, { label: next === 'rpg' ? 'Entrar al laberinto' : 'Guardar', change, back: choose, done: () => { store.saveAvatar(av); award('avatar'); if (next === 'rpg') intro(av, () => { store.pick(slot); store.saveGame(newGame({ ...av })); play('rpg', { save: store.game }); }); else { change(); versus(); } } }); }; change(); choose();
 }
 let film = null;
 /** Intro en verso. Se ve al empezar una aventura y se puede repetir desde la partida. */
@@ -57,7 +57,7 @@ async function online(code, host) {
 }
 
 function play(kind, o) { mode = 'load'; swap(() => { $('#screen').innerHTML = ''; ui.hudOn(true); game = ui.game = new Game(kind, ui, o); mode = 'game'; clearInput(); inp.on = true; cutU.uCut.value = 1; last = performance.now(); if (kind === 'vs') ui.banner('Versus', `${o.players.length} entran, uno queda:\nque la suerte lo conceda.`); else if (!o.save.time) { const g = game; setTimeout(() => game === g && ui.toast(inp.touch ? 'Con la izquierda caminas,\ncon la derecha fulminas;\ny lo que lleve letrero\nse acciona con el acero.' : 'Con el ratón miras, giras;\ncon un clic pegas y tiras;\ny lo que lleve letrero\nse acciona con el acero.\n(Controles: P)'), 2500); } }); }
-ui.act = { home: () => swap(toHome), cont: () => play('rpg', { save: store.game }), avatar, versus, intro, swap };
+ui.act = { home: () => swap(toHome), cont: i => { if (i !== undefined && i !== store.slot) { store.pick(i); store.saveAvatar({ ...store.game.av }); } play('rpg', { save: store.game }); }, menu: () => { home.setHero(lookAv(), store.game?.gear || { arma: 'soldado', escudo: 'hierro' }); home.setFamily(store.game); showMenu(); }, avatar, versus, intro, swap };
 
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.max(.001, Math.min(.05, (now - last) / 1000 || .016)); last = now; poll(dt);

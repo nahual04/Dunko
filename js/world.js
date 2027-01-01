@@ -383,8 +383,8 @@ export function campaign() {
   E('hachon', 16, 69, { id: 'y1', set: 'C' }); B('z1', ['y1'], [17, 70], [18, 70], [17, 71], [18, 71], [17, 72], [18, 72]);
   E('hachon', 14, 73, { id: 'y2', set: 'C' }); B('z2', ['y2'], [11, 74], [12, 74], [13, 74], [11, 75], [12, 75], [13, 75]);
   E('hachon', 19, 76, { id: 'y3', set: 'C' }); B('z3', ['y3'], [16, 77], [17, 77], [16, 78], [17, 78]); E('cofre', 18, 81, { id: 'c11', ry: PI, loot: ['yelmo'], pot: 2 });
-  E('hachon', 4, 74, { id: 'y4', set: 'C', pillar: 1, brief: 12 }); E('hachon', 11, 69, { id: 'y5', set: 'C' }); B('z4', ['y4', 'y5'], [8, 70], [9, 70], [8, 71], [9, 71], [8, 72], [9, 72]); E('cofre', 8, 67, { id: 'c12', loot: ['alba'], pot: 1, big: 1, prize: 'yesca' });
-  E('cartel', 21, 67, { txt: 'Aquí el suelo es de mentira\nhasta que la luz lo nombra:\ncada fuego que respira\ntiende un puente por la sombra.\n\nEl último, en otra orilla,\nno lo alcanza tu estatura:\ndispara allí tu cerilla\ny cruza, que poco dura.' });
+  E('hachon', 4, 74, { id: 'y4', set: 'C', pillar: 1, brief: 12 }); B('z4', ['y4'], [8, 70], [9, 70], [8, 71], [9, 71], [8, 72], [9, 72]); E('cofre', 8, 67, { id: 'c12', loot: ['alba'], pot: 1, big: 1, prize: 'yesca' });
+  E('cartel', 21, 67, { txt: 'Aquí el suelo es de mentira\nhasta que la luz lo nombra:\ncada fuego que respira\ntiende un puente por la sombra.\n\nEl último, en otra orilla,\nno lo alcanza tu estatura:\ndispara allí tu cerilla\ny cruza, que poco dura.\n\nSi te encierra al otro lado,\nno hay allí fuego que valga:\ndale otro dardo inflamado\ny el puente dirá que salgas.' });
 
   // --- un campamento por comarca, lejos unos de otros: los demás están a la entrada de cada calabozo
   E('hoguera', 31, 81, { id: 'h7' });

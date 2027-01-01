@@ -33,9 +33,11 @@ export function runeGeo(g, c, e, s = 1, z = 0) {
 export const RUNES = [{ n: 'Runa del Hueso', c: 0xffc04a }, { n: 'Runa de la Ciénaga', c: 0x7fe04a }, { n: 'Runa de la Fragua', c: 0xff4a1c }];
 export function keyRune(g, i, e, s = 1, z = 0) {
   const c = RUNES[i].c, o = { z, e, v: 0 }, fill = L => g.slab(L.map(q => [q[0] * s, q[1] * s]), .08, c, o);
-  if (i === 0) { stroke(g, [[-.62, -.36, .09], [-.86, .6, .07], [-.36, .1, .09], [0, .92, .07], [.36, .1, .09], [.86, .6, .07], [.62, -.36, .09]], c, o, s, true); fill([[-.66, -.86], [.66, -.86], [.7, -.64], [-.7, -.64]]); }
-  if (i === 1) { stroke(g, [[0, 1, .06], [-.56, .06, .1], [-.52, -.5, .1], [0, -.84, .1], [.52, -.5, .1], [.56, .06, .1]], c, o, s, true); stroke(g, [[-.3, -.2, .03], [-.08, -.06, .08], [.1, -.3, .08], [.3, -.16, .03]], c, o, s); }
-  if (i === 2) { fill([[-.84, .3], [-.64, .16], [.6, .16], [.84, .36], [.84, .68], [.6, .84], [-.64, .84], [-.84, .7]]); stroke(g, [[0, .1, .11], [0, -.7, .11]], c, o, s); fill([[-.22, -.94], [.22, -.94], [.16, -.72], [-.16, -.72]]); for (const q of [-1, 1]) stroke(g, [[q * .36, -.04, .065], [q * .74, -.5, .015]], c, o, s); }
+  // Futhark antiguo: Mannaz (el mortal), Laguz (el agua) y Kenaz (la antorcha). Trazos rectos, como tallados a cuchillo.
+  const cut = L => L.forEach(([ax, ay, bx, by, w = .13]) => { const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, k = .55; fill([[ax + uy * w - ux * w * k, ay - ux * w - uy * w * k], [bx + uy * w + ux * w * k, by - ux * w + uy * w * k], [bx - uy * w - ux * w * k, by + ux * w - uy * w * k], [ax - uy * w + ux * w * k, ay + ux * w + uy * w * k]]); });
+  if (i === 0) cut([[-.6, -.98, -.6, .98], [.6, -.98, .6, .98], [-.56, .86, .56, .04, .115], [.56, .86, -.56, .04, .115]]);
+  if (i === 1) cut([[-.3, -1, -.3, 1], [-.26, .86, .5, .2]]);
+  if (i === 2) cut([[.42, .96, -.42, .03], [-.42, -.03, .42, -.96]]);
 }
 
 export class Splash {

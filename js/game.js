@@ -257,7 +257,7 @@ export class Game {
 
   /* ================= jefes ================= */
   boss(a, h, d, dt) {
-    const D = a.d, W = this.w, ph = a.hp < a.max * .5 ? 1.35 : 1; if (!this.bossOn) { a.spdNow = 0; if (D.rig === 'eco') a.yaw = 0; return; }
+    const D = a.d, W = this.w, ph = a.hp < a.max * .5 ? 1.35 : 1; if (this.bossOn !== a) { a.spdNow = 0; if (D.rig === 'eco') a.yaw = 0; return; } // solo pelea el jefe de esta sala
     if (a.intro > 0) { a.intro -= dt; this.face(a, h.pos.x, h.pos.z, 4, dt); return; }
     if (D.shield) { a.shT = (a.shT || 0) - dt; if (a.shield === undefined) a.shield = 1; if (!a.shield && a.shT <= 0) { a.shield = 1; for (const e of W.ents) if (e.eco) this.setLit(e, false); sfx('cast'); this.ring(a.pos, 3, 0xff6bd0); } if (!a.shM) { a.shM = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9, 1), new THREE.MeshBasicMaterial({ color: 0xff8ade, wireframe: true, transparent: true, opacity: .4 })); this.scene.add(a.shM); } a.shM.visible = !!a.shield && !a.hidden; a.shM.position.set(a.pos.x, a.pos.y + 1.7, a.pos.z); a.shM.rotation.y += dt; }
     if (a.stagger > 0) { a.spdNow = 0; a.mvT = null; a.wind = -1; a.atkT = -1; return; }
