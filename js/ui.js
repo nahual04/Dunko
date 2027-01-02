@@ -7,12 +7,14 @@ import { makeHero, pose, DEF_AVATAR } from './models.js';
 import { gearScore, heroStats, potionGeo } from './game.js';
 import { sfx, volumes } from './audio.js';
 import { inp, clearInput, unlockPointer } from './input.js';
-import { HEROES, keyRune } from './scenes.js';
+import { HEROES, HeroRoom, keyRune } from './scenes.js';
 import { regionOf, MAIN, CELL } from './world.js';
 import { Geo, mulberry } from './geo.js';
 const runeIcon = i => { const g = new Geo(mulberry(3)); keyRune(g, i, .5, .5); return g.build(); };
 
-export const $ = s => document.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const bagGeo = () => new Geo(mulberry(5)).box(.86, .8, .46, 0x8a5a34, { y: -.45, b: .1, bb: .08 }).box(.92, .42, .54, 0xa06c3e, { y: .02, b: .08, bb: .14 }).box(.16, .2, .08, 0xe0b050, { y: -.1, z: .28, b: .03 }).box(.5, .3, .12, 0x6f4628, { y: -.4, z: .26, b: .05 }).tube([[-.2, .42, 0, .05], [-.14, .62, 0, .05], [.14, .62, 0, .05], [.2, .42, 0, .05]], 5, 0x5a3820).build();
+const anvilGeo = () => new Geo(mulberry(5)).cyl(.36, .44, .36, 9, 0x6b4630, { v: .08 }).box(.5, .18, .4, 0x4a5563, { y: .36 }).box(.3, .18, .28, 0x4a5563, { y: .52 }).box(.95, .26, .42, 0x6d7a8a, { y: .68, b: .03 }).cyl(0, .17, .5, 6, 0x6d7a8a, { x: .46, y: .83, rz: -Math.PI / 2 }).box(.42, .06, .18, 0xff8a2a, { y: .94, x: -.1, e: 1.5 }).build();
+export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = c => '#' + c.toString(16).padStart(6, '0'), seg = (id, L, cur, cls = '') => `<div class="seg ${cls}" data-seg="${id}">${L.map(([v, t, st]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(cur)}" ${st ? `style="--c:${st}" aria-label="${t}"` : ''}>${st ? '' : t}</button>`).join('')}</div>`;
 const bindSeg = (r, f) => $$('[data-seg]', r).forEach(s => s.onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('button', s).forEach(q => q.setAttribute('aria-pressed', q === b)); sfx('ui'); f(s.dataset.seg, b.dataset.v); });
@@ -39,7 +41,7 @@ export const ui = {
     $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && this.dismiss) this.close(); });
   },
   /* ---------- ventanas ---------- */
-  modal(html, { dismiss = true, nar, onclose, cls = '' } = {}) { if (cls !== 'deck') sfx('page');
+  modal(html, { dismiss = true, nar, onclose, cls = '' } = {}) { if (cls !== 'deck') sfx('page'); if (cls !== 'heroe') this.unbag();
     const m = $('#modal'); m.innerHTML = `<div class="sheet ${nar ? 'nar' : ''} ${cls}" role="dialog" aria-modal="true">${html}</div>`; m.classList.add('on'); this.dismiss = dismiss; this.onclose = onclose; clearInput(); unlockPointer(); if (this.game && !this.game.vs) this.game.paused = true; inp.on = false;
     $$('.x', m).forEach(b => { b.innerHTML = IC.x; b.setAttribute('aria-label', 'Cerrar'); b.onclick = () => this.close(); }); m.querySelector('.btn.main,.btn')?.focus({ preventScroll: true }); return m.firstElementChild;
   },
@@ -49,7 +51,8 @@ export const ui = {
     const draw = (i, first) => { const c = o.cards[i]; if (o.sel !== undefined) $$('.dk', el).forEach((b, k) => b.setAttribute('aria-pressed', k === i)); $('.say', el).innerHTML = o.text(c); const A = $('.acts3', el); A.innerHTML = ''; for (const [t, f, main] of o.acts(c)) { const b = document.createElement('button'); b.className = 'btn' + (main ? ' main' : ''); b.textContent = t; b.onclick = f; A.append(b); } if (first) A.querySelector('.main')?.focus({ preventScroll: true }); };
     if (o.sel !== undefined) $$('.dk', el).forEach((b, i) => b.onclick = () => { sfx('card'); o.sel = i; o.pick?.(o.cards[i], i); draw(i); }); else $$('.dk', el).forEach(b => b.tabIndex = -1); draw(o.sel || 0, 1); return el;
   },
-  close() { if (this.isOpen) sfx('shut'); const f = this.onclose; $('#modal').classList.remove('on'); $('#modal').innerHTML = ''; this.onclose = null; if (this.game) { this.game.paused = false; inp.on = !this.game.over; clearInput(); } f?.(); },
+  unbag() { this.bag = null; document.body.classList.remove('bolsa'); this.bagRO?.disconnect(); },
+  close() { if (this.isOpen) sfx('shut'); this.unbag(); const f = this.onclose; $('#modal').classList.remove('on'); $('#modal').innerHTML = ''; this.onclose = null; if (this.game) { this.game.paused = false; inp.on = !this.game.over; clearInput(); } f?.(); },
   get isOpen() { return $('#modal').classList.contains('on'); },
   open(k) { sfx('ui'); if (k === 'inv') this.inventory(); if (k === 'map') this.map(); if (k === 'pause') this.pause(); },
 
@@ -93,18 +96,39 @@ export const ui = {
     const g = this.game; if (!g) return; const R = g.vs ? { x0: 0, z0: 0, x1: g.w.W - 1, z1: g.w.H - 1 } : regionOf(Math.floor(g.me.pos.x / CELL), Math.floor(g.me.pos.z / CELL)), n = Math.max(R.x1 - R.x0, R.z1 - R.z0) + 1, sc = 920 / n;
     const el = this.modal(`<div class="hd"><h2>${g.vs || R === MAIN ? 'Mapa' : R.n}</h2><button class="x"></button></div><canvas id="mapc" width="920" height="920"></canvas><p>Naranja: campamentos. Amarillo: cofres vistos. Rojo: pasos cerrados.${g.vs ? '' : ` Portal: círculo grande. Cofres ocultos: ${g.w.ents.filter(e => e.hid && g.flags[e.id]).length} de ${g.w.ents.filter(e => e.hid).length}.`}</p>`); const c = $('#mapc', el).getContext('2d'); this.drawMap(c, g, 920, -R.x0 * sc, -R.z0 * sc, sc, true);
   },
-  inventory(sel) {
-    const g = this.game; if (!g) return; const s = g.save; if (g.vs && !g.me.alive) return; sel = sel || s.gear.arma; const it = ITEMS[sel], cur = s.gear[it.slot], eq = cur === sel, a = heroStats(s.av, s.gear, s.lvl), b = heroStats(s.av, { ...s.gear, [it.slot]: sel }, s.lvl);
-    const df = [['Vida', 'hp', 1], ['Daño', 'atk', 1], ['Arco', 'bow', 1], ['Defensa', 'def', 1], ['Crítico', 'crit', 100]].map(([n, k, m]) => [n, Math.round((b[k] - a[k]) * m)]).filter(d => d[1]).map(([n, v]) => `<span class="${v > 0 ? 'up' : 'dn2'}">${n} ${v > 0 ? '+' : ''}${v}</span>`).join(' ');
-    const cell = (id, x = '') => `<button class="cell ${s.gear[ITEMS[id].slot] === id ? 'eq' : ''}" data-id="${id}" aria-pressed="${id === sel}" aria-label="${ITEMS[id].n}" style="--rc:${RCOL[ITEMS[id].t]}"><img src="${icon(id)}" alt="">${x}</button>`, n = id => s.inv.filter(q => q === id).length, bag = [...new Set(s.inv)].sort((x, y) => SLOTS.findIndex(q => q[0] === ITEMS[x].slot) - SLOTS.findIndex(q => q[0] === ITEMS[y].slot) || gearScore(y) - gearScore(x));
-    const el = this.modal(`<div class="hd"><h2>Equipo de ${esc(s.av.name)}</h2>${g.vs ? '' : `<button class="btn sm ${g.pairs().length ? 'main' : ''}" id="fg">Forja${g.pairs().length ? ` (${g.pairs().length})` : ''}</button>`}<button class="x"></button></div>
-      <div class="det"><img src="${icon(sel)}" alt=""><div><b>${it.n}</b><br>${RARITY[it.t]} · ${stat(it)}${df ? '<br>' + df : ''}</div><button class="btn sm ${eq ? '' : 'main'}" id="eqb" ${eq && it.slot === 'arma' ? 'disabled' : ''}>${eq ? (it.slot === 'arma' ? 'Equipado' : 'Quitar') : 'Equipar'}</button></div>
-      <div class="inv"><div style="display:grid;gap:12px;align-content:start"><div class="slots">${SLOTS.map(([k, n]) => s.gear[k] ? cell(s.gear[k], `<small>${n}</small>`) : `<div class="cell"><small>${n}</small></div>`).join('')}</div>
-      <div class="nums"><div><b>${Math.round(a.hp)}</b>Vida</div><div><b>${Math.round(a.atk)}</b>Daño</div><div><b>${Math.round(a.def)}</b>Defensa</div><div><b>${Math.round(a.crit * 100)}%</b>Crítico</div></div></div>
-      <div style="display:grid;gap:10px;align-content:start"><h3>Mochila</h3><div class="bag">${bag.map(id => cell(id, n(id) > 1 ? `<em>×${n(id)}</em>` : '')).join('')}</div></div></div>
-      ${g.vs ? '' : `<h3>Herramientas y habilidad</h3><div class="list">${s.tools.map(t => `<div class="li got"><span class="md">${{ antorcha: IC.torch, arco: IC.bow, fuego: IC.arrow, gancho: IC.hook, martillo: IC.attack }[t]}</span><span><b>${TOOLS[t].n}</b><q>${TOOLS[t].d}</q></span></div>`).join('')}<div class="li got"><span class="md">${IC.skill}</span><span><b>${CLASSES[s.av.cls].sk}</b><q>${CLASSES[s.av.cls].d}</q></span></div></div>`}`);
-    if ($('#fg')) $('#fg').onclick = () => { sfx('ui'); this.forge(() => this.inventory(sel && s.inv.includes(sel) ? sel : null)); };
-    $$('[data-id]', el).forEach(b => b.onclick = () => { sfx('ui'); this.inventory(b.dataset.id); }); $('#eqb').onclick = () => { sfx('item'); eq ? g.unequip(it.slot) : g.equip(sel); g.persist(); this.inventory(sel); };
+  /** El héroe con sus piezas alrededor y, en pestañas, la bolsa y las herramientas. */
+  inventory(sel, tab = sel ? 'bolsa' : 'eq') {
+    const g = this.game; if (!g || g.vs && !g.me.alive) return; const s = g.save, room = this.room ||= new HeroRoom(), LEFT = ['casco', 'armadura', 'amuleto', 'arma'], name = k => SLOTS.find(q => q[0] === k)[1]; let fl = sel ? ITEMS[sel].slot : '', ry = .18;
+    const el = this.modal('', { cls: 'heroe' }), dress = () => room.set(s.av, s.gear, { torch: g.me.torch, hand: g.me.hand }); room.turn = .18; dress(); document.body.classList.add('bolsa');
+    const num = id => s.inv.filter(q => q === id).length, power = (a = heroStats(s.av, s.gear, s.lvl)) => Math.round(a.hp * 3 + a.atk * a.wspd * 14 + a.bow * 6 + a.def * 16 + a.crit * 500);
+    const pw = id => power(heroStats(s.av, { ...s.gear, [ITEMS[id].slot]: id }, s.lvl)), better = k => s.inv.some(id => ITEMS[id].slot === k && id !== s.gear[k] && (!s.gear[k] || gearScore(id) > gearScore(s.gear[k])));
+    const cell = (id, at, o = {}) => { const i = ITEMS[id]; return `<button class="hc r${i.t} ${o.c || ''}" ${at} aria-label="${o.l || ''}${i.n}, ${RARITY[i.t]}" ${o.p !== undefined ? `aria-pressed="${o.p}"` : ''} style="--rc:${RCOL[i.t]}"><span class="hi"><img src="${icon(id)}" alt="" draggable="false"></span><span class="hs">${IC.star.repeat(i.t + 1)}</span>${o.b ? `<i class="hb">${o.b}</i>` : ''}${o.plus ? '<i class="hp">+</i>' : ''}${['casco', 'armadura', 'escudo'].includes(i.slot) ? `<span class="pp">${[1, 2].map(n => `<u class="${(i.fg || 0) >= n ? 'on' : ''}"></u>`).join('')}</span>` : ''}</button>`; };
+    const slot = k => { const big = k === 'arma' || k === 'escudo' ? 'big' : '', plus = better(k); return s.gear[k] ? cell(s.gear[k], `data-slot="${k}"`, { c: big, plus, l: name(k) + ': ' }) : `<button class="hc no ${big}" data-slot="${k}" aria-label="${name(k)}: vacío"><span class="hi">${IC[EMB[k]]}</span>${plus ? '<i class="hp">+</i>' : ''}</button>`; };
+    const extra = (k, img, on, b, l) => `<button class="hc ${on ? 'r0' : 'no'}" data-x="${k}" aria-label="${l}" style="--rc:${RCOL[0]}"><span class="hi">${img}</span>${b !== '' ? `<i class="hb">${b}</i>` : ''}</button>`;
+    const pane = () => {
+      if (tab === 'util') return `<h3>Herramientas</h3><div class="hl">${s.tools.map(t => `<div><i>${{ antorcha: IC.torch, arco: IC.bow, fuego: IC.arrow, gancho: IC.hook, martillo: IC.attack }[t]}</i><p><b>${TOOLS[t].n}</b><q>${TOOLS[t].d}</q></p></div>`).join('')}<div><i>${IC.skill}</i><p><b>${CLASSES[s.av.cls].sk}</b><q>${CLASSES[s.av.cls].d}</q></p></div></div>`;
+      const bag = [...new Set(s.inv)].filter(id => !fl || ITEMS[id].slot === fl).sort((x, y) => SLOTS.findIndex(q => q[0] === ITEMS[x].slot) - SLOTS.findIndex(q => q[0] === ITEMS[y].slot) || gearScore(y) - gearScore(x)); if (!bag.includes(sel)) sel = bag.find(id => s.gear[ITEMS[id].slot] === id) || bag[0];
+      const it = ITEMS[sel], eq = it && s.gear[it.slot] === sel, df = it && !eq ? delta(s, sel) : '', dp = it ? pw(sel) - power() : 0;
+      return `<div class="hf" role="group" aria-label="Filtrar la bolsa"><button data-f="" aria-pressed="${!fl}">Todo</button>${SLOTS.map(([k, n]) => `<button data-f="${k}" aria-pressed="${fl === k}" aria-label="${n}">${IC[EMB[k]]}</button>`).join('')}</div>
+      <div class="hg">${bag.length ? bag.map(id => cell(id, `data-id="${id}"`, { p: id === sel, c: s.gear[ITEMS[id].slot] === id ? 'eq' : '', b: num(id) > 1 ? '×' + num(id) : '' })).join('') : '<p class="hv"><q>Hueco queda en esta alforja:\nbusca en cofres o en la Forja.</q></p>'}</div>
+      ${it ? `<div class="hd2" style="--rc:${RCOL[it.t]}"><div><b>${it.n}</b><span>${RARITY[it.t]} · ${stat(it)}</span>${df ? `<span>${df}</span>` : ''}</div><div>${eq ? '<em>Puesto</em>' : `<em class="${dp < 0 ? 'dn2' : 'up'}">Poder ${dp < 0 ? '−' : '+'}${Math.abs(dp)}</em>`}<button class="btn sm ${eq ? '' : 'main'}" id="eqb" ${eq && it.slot === 'arma' ? 'hidden' : ''}>${eq ? 'Quitar' : 'Equipar'}</button></div></div>` : ''}`;
+    };
+    const T = [['eq', 'Equipado', icon('cuernos')], ['bolsa', 'Bolsa', icon('__bag', bagGeo())], ...(g.vs ? [] : [['forja', 'Forja', icon('__anvil', anvilGeo())], ['util', 'Herramientas', icon('martillo')]])];
+    const draw = () => {
+      const a = heroStats(s.av, s.gear, s.lvl), top = $('.hg,.hl', el)?.scrollTop || 0; this.pot ||= icon('__pot', potionGeo()); el.className = 'sheet heroe t-' + tab;
+      el.innerHTML = `<div class="hst">${[['heart', Math.round(a.hp), 'Vida'], ['attack', Math.round(a.atk), 'Ataque'], ['armor', Math.round(a.def), 'Defensa'], ['skill', Math.round(a.crit * 100) + '%', 'Crítico']].map(([i, v, n]) => `<div>${IC[i]}<span><b>${v}</b>${n}</span></div>`).join('')}</div>
+      <div class="hnm"><h2>${esc(s.av.name)}</h2><span>${CLASSES[s.av.cls].n}, nivel ${s.lvl}</span></div><button class="x" aria-label="Cerrar">${IC.x}</button>
+      <div class="hbd"><div class="hcol">${LEFT.map(slot).join('')}</div><div class="gap"></div><div class="hcol">${slot('arco')}${extra('pot', `<img src="${this.pot}" alt="">`, s.pots > 0, s.pots, `Pociones: ${s.pots} de ${s.maxPots}. Beber`)}${extra('luz', `<img src="${icon('antorcha')}" alt="">`, g.me.torch, '', g.me.torch ? 'Guardar la antorcha' : 'Sacar la antorcha')}${slot('escudo')}</div></div>
+      <div class="hpw"><span>Poder del héroe</span><b>${power().toLocaleString('es')}</b></div><div class="hpn">${pane()}</div>
+      <nav class="htb">${T.map(([k, n, i]) => `<button data-t="${k}" aria-pressed="${k === tab}"><img src="${i}" alt=""><span>${n}</span>${k === 'forja' && g.pairs().length ? `<i>${g.pairs().length}</i>` : ''}</button>`).join('')}</nav>`;
+      const P = $('.hg,.hl', el); if (P) P.scrollTop = top; const on = (q, f) => $$(q, el).forEach(b => b.onclick = () => f(b.dataset, b)), fit = () => { const r = $('.gap', el)?.getBoundingClientRect(); if (r?.width) room.fit(r); }; fit(); this.bagRO?.disconnect(); this.bagRO = new ResizeObserver(fit); this.bagRO.observe($('.gap', el)); this.bagRO.observe($('#cv'));
+      $('.x', el).onclick = () => this.close(); on('[data-t]', d => { if (d.t === 'forja') { this.forge(() => this.inventory(null, 'eq')); return; } tab = d.t; if (tab === 'bolsa') fl = ''; draw(); });
+      on('[data-slot]', d => { fl = d.slot; sel = s.gear[fl]; tab = 'bolsa'; draw(); }); on('[data-f]', d => { fl = d.f; draw(); }); on('[data-id]', d => { sel = d.id; draw(); });
+      on('[data-x]', d => { if (d.x === 'pot') { if (g.me.hp >= g.me.max) this.toast('Sano estás: guarda el licor\npara un trance que sea peor.'); else g.potion(g.me); } else { g.setTorch(g.me, !g.me.torch); dress(); } g.persist(); draw(); });
+      if ($('#eqb', el)) $('#eqb', el).onclick = () => { const i = ITEMS[sel], eq = s.gear[i.slot] === sel; eq ? g.unequip(i.slot) : g.equip(sel); g.persist(); dress(); if (!eq) tab = 'eq'; draw(); };
+    };
+    let dx = null; el.onpointerdown = e => { if (e.target.closest('.gap')) dx = e.clientX; }; el.onpointermove = e => { if (dx !== null) { room.turn += (e.clientX - dx) * .012; dx = e.clientX; } }; el.onpointerup = el.onpointercancel = el.onpointerleave = () => { dx = null; };
+    draw(); this.bag = room; $('.x', el).focus({ preventScroll: true });
   },
   /** Botín: primero lo imprescindible, luego una elección. found: pieza suelta que se encontró. */
   loot(keys, opts, done, found) {

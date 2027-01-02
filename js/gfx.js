@@ -51,7 +51,7 @@ export function draw(scene, cam, { fov = 50, shift } = {}) {
   if (gfx.quality === 'alta' && composer) { renderPass.scene = scene; renderPass.camera = cam; composer.render(); }
   else gfx.renderer.render(scene, cam);
 }
-const lerpK = a => 1 + (1 - Math.max(a, .45)) * .55;
+export const lerpK = a => 1 + (1 - Math.max(a, .45)) * .55;
 
 /* Iconos: cada objeto se dibuja una vez en 3D y se guarda como imagen. */
 const icons = {}; let iS, iC, iM;

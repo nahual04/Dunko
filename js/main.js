@@ -66,7 +66,7 @@ function frame(now) {
   else if (mode === 'film' && film) { film.step(dt); if (film) draw(film.scene, film.cam, { fov: 40, shift: [0, gfx.h > gfx.w ? .12 : .07] }); }
   else if (mode === 'game' && game) {
     if (!ui.isOpen) { if (take('pause')) ui.open('pause'); else if (take('inv')) ui.open('inv'); else if (take('map')) ui.open('map'); }
-    game.update(dt); if (game) { cutU.uCam.value.copy(game.cam.position); cutU.uTgt.value.copy(game.me.pos); draw(game.scene, game.cam, { fov: 50 }); adapt(dt); }
+    game.update(dt); if (game) { cutU.uCam.value.copy(game.cam.position); cutU.uTgt.value.copy(game.me.pos); if (ui.bag) { cutU.uCut.value = 0; ui.bag.step(dt); draw(ui.bag.scene, ui.bag.cam, { fov: 28, shift: ui.bag.shift }); cutU.uCut.value = 1; } else draw(game.scene, game.cam, { fov: 50 }); adapt(dt); }
   }
 }
 // Si el equipo no sostiene los cuadros, baja la calidad una vez por escalón.

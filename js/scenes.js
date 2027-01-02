@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Geo, makeMat, mulberry, halo, lerp, smooth, damp } from './geo.js';
 import { makeHero, pose, itemMeshGeo, DEF_AVATAR } from './models.js';
-import { gfx, cardArt } from './gfx.js';
+import { gfx, cardArt, lerpK } from './gfx.js';
 import { FAMILY } from './data.js';
 
 const PI = Math.PI;
@@ -223,5 +223,36 @@ export class Home {
     else { const d = tall ? 21 : 18; P.set(Math.sin(a) * d + 1, tall ? 15.5 : 12.6, Math.cos(a) * d - 1); L.set(tall ? .5 : -1.5, tall ? -1.2 : .3, -1); }
     const k = this.first ? 999 : 3.2; this.first = false;
     this.pos.lerp(P, 1 - Math.exp(-k * dt)); this.look.lerp(L, 1 - Math.exp(-k * dt)); this.cam.position.copy(this.pos); this.cam.lookAt(this.look);
+  }
+}
+
+/* ================= SALA DEL HÉROE ================= */
+/** Cueva con un foco: el héroe de pie, con lo que lleva puesto, detrás de la ventana de equipo. */
+export class HeroRoom {
+  constructor() {
+    const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0x0d0f0f); this.cam = new THREE.PerspectiveCamera(28, 1, .1, 60); this.t = 0; this.turn = .18; this.shift = [0, 0];
+    const mat = makeMat(), R = mulberry(31);
+    S.add(new THREE.HemisphereLight(0xb8c4c4, 0x3a2c20, .75));
+    const k = new THREE.SpotLight(0xffe0b0, 190, 16, .5, .75, 1.6); k.position.set(-1.6, 6.4, 5); k.target.position.set(0, .8, 0); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); k.shadow.bias = -.0006; k.shadow.normalBias = .03; S.add(k, k.target);
+    const w = new THREE.PointLight(0xffc27a, 15, 7.5); w.position.set(0, 2.5, -.7); S.add(w); const fill = new THREE.DirectionalLight(0xdfe6ee, .9); fill.position.set(1.5, 2, 8); S.add(fill); const rim = new THREE.DirectionalLight(0x7fc4b8, 1.5); rim.position.set(4, 4, -4); S.add(rim);
+    mesh(S, mat, g => { // pared de lajas
+      g.box(26, 14, .5, 0x2a2521, { y: -2, z: -3.4 }); const C = [0x4f453a, 0x463d34, 0x584c3e, 0x3e362f];
+      for (let y = 0, r = 0; y < 8; y += .82, r++) for (let x = -7 + (r % 2) * .55; x < 7; x += 1.12) { const n = 5 + Math.floor(R() * 3), q = .5 + R() * .12, a = R() * 6; g.at(x + (R() - .5) * .2, y + (R() - .5) * .16, -3 + R() * .14, 0, g => g.slab(Array.from({ length: n }, (_, i) => { const t = a + i / n * PI * 2; return [Math.cos(t) * q * 1.12, Math.sin(t) * q * .86]; }), .3, C[Math.floor(R() * 4)], { v: .08 }), 1, (R() - .5) * .14, (R() - .5) * .14); }
+    }, 6);
+    mesh(S, mat, g => { // suelo y tarima redonda
+      g.box(26, .3, 14, 0x3a3027, { y: -.62 }); g.cyl(2.15, 2.25, .22, 30, 0x8a6f48, { y: -.22, v: .03 }).cyl(2.5, 2.6, .2, 30, 0x5d4a34, { y: -.42, v: .04 });
+      for (let i = 0; i < 26; i++) { const a = R() * PI * 2, d = 2.9 + R() * 2.4; g.rock(.1 + R() * .22, 0x4e443a, { x: Math.cos(a) * d, z: Math.sin(a) * d * .6, y: -.3, sy: .7 }); }
+      for (let i = 0; i < 3; i++) g.box(.16, 1.5, .1, [0x5a4230, 0x4c382a, 0x644a35][i], { x: -2.5 + i * .2, y: -.35, z: -2 + i * .1, rz: .22 + i * .08, b: .02 }); g.lathe([[.34, -.3], [.44, .05], [.36, .42]], 10, 0x5a4230, { x: -1.95, z: -1.5 });
+    }, 8);
+    const sw = new THREE.Mesh(itemMeshGeo('soldado'), mat); sw.position.set(1.85, .95, -1.5); sw.rotation.set(PI, .5, .12); sw.scale.setScalar(1.35); sw.castShadow = true; S.add(sw);
+    this.glow = halo(0xffc888, 5.2, .2); this.glow.position.set(0, 1.5, -2.2); S.add(this.glow);
+    this.bits = []; for (let i = 0; i < 16; i++) { const m = mesh(S, mat, g => g.ball(.007 + R() * .005, 0xffdca0, { d: 0, e: 1.2 }), i + 60, false); m.userData = { x: (R() - .5) * 3.6, z: (R() - .5) * 2, p: R() * 9, v: .06 + R() * .08 }; this.bits.push(m); }
+  }
+  set(av, gear, hold) { if (this.hero) this.scene.remove(this.hero.group); this.hero = makeHero(av, gear, hold); this.scene.add(this.hero.group); this.tall = av.cls === 'enano' ? 1.72 : 2.02; this.step(0); }
+  /** Encuadra al héroe en el hueco libre de la ventana (px). */
+  fit(r) { const a = gfx.w / gfx.h, f = 28 * (a < 1 ? lerpK(a) : 1), V = Math.max(this.tall / (r.height * .9 / gfx.h), 1.08 / (r.width / gfx.w) / a); this.cam.position.set(0, this.tall * .5 + V * .1, V / 2 / Math.tan(f * PI / 360)); this.cam.lookAt(0, this.tall * .5, 0); this.shift = [.5 - (r.left + r.width / 2) / gfx.w, .5 - (r.top + r.height / 2) / gfx.h]; }
+  step(dt) {
+    const t = this.t += dt; if (this.hero) { pose(this.hero, idle(t), dt || .016); this.hero.group.rotation.y = this.turn; } this.glow.material.opacity = .2 + Math.sin(t * 1.1) * .03;
+    for (const b of this.bits) { const u = b.userData, k = (t * u.v + u.p) % 1; b.position.set(u.x + Math.sin(t * .5 + u.p * 7) * .2, k * 3.2, u.z); b.scale.setScalar(Math.sin(k * PI)); }
   }
 }
